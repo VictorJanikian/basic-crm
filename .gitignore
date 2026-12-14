@@ -1,0 +1,29 @@
+# .NET
+bin/
+obj/
+*.user
+.vs/
+TestResults/
+
+# Front compilado (gerado por `npm run build`)
+src/BasicCrm.Host/wwwroot/
+
+# Node
+node_modules/
+web/dist/
+
+# Banco local e backups
+*.db
+*.db-shm
+*.db-wal
+
+# Credenciais
+client_secret*.json
+token*.json
+
+# IDE / SO
+.idea/
+.vscode/*
+!.vscode/extensions.json
+Thumbs.db
+.DS_Store

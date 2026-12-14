@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\BasicCrm.Service\BasicCrm.Service.csproj" />
+    <ProjectReference Include="..\BasicCrm.Entities\BasicCrm.Entities.csproj" />
+  </ItemGroup>
+
+</Project>

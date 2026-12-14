@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/BasicCrm.Entities/BasicCrm.Entities.csproj" />
+    <Project Path="src/BasicCrm.Host/BasicCrm.Host.csproj" />
+    <Project Path="src/BasicCrm.Infrastructure/BasicCrm.Infrastructure.csproj" />
+    <Project Path="src/BasicCrm.Service/BasicCrm.Service.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/BasicCrm.Service.Tests/BasicCrm.Service.Tests.csproj" />
+  </Folder>
+</Solution>
