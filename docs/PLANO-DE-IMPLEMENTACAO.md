@@ -9,7 +9,7 @@ Mini CRM local para gerenciar contatos comerciais e parcerias por projeto, com f
 | Tema | Decisão |
 |---|---|
 | Backend | .NET 10 — ASP.NET Core Minimal API |
-| Banco | SQLite via EF Core (obrigatório) |
+| Banco | SQLite via EF Core 10 (obrigatório) |
 | Front | React + Vite + TypeScript + Tailwind CSS + shadcn/ui |
 | Execução | Um único processo em `localhost`; o Host serve API, MCP e o front compilado (`wwwroot`) |
 | Repositório | Monorepo: `src/` (C#), `web/` (React), `tests/` |
@@ -106,16 +106,20 @@ CustomFieldDefinition (Id, ProjectId, Key, Label, Type, Options?, Order, Require
 Contact               (Id, ProjectId, StageId, Name, Company?, Phone?, Email?,
                        Instagram?, Source?, Notes?, CustomFields (JSON),
                        CreatedAt, UpdatedAt)
-StageTransition       (Id, ContactId, FromStageId?, ToStageId, At, InteractionId?)
-Interaction           (Id, ContactId, Channel, OccurredAt, Summary?, RawText?)
+StageTransition       (Id, ContactId, FromStageId?, FromStageName?, ToStageId?, ToStageName,
+                       At, InteractionId?)
+Interaction           (Id, ContactId, Channel, OccurredAt, Summary?, RawText?, CreatedAt)
 Message               (Id, InteractionId, Sender [Me|Contact], SentAt?, Text, Order)
-ParserProfile         (Id, Name, Kind, Pattern, DateFormat, Priority, Enabled)
+ParserProfile         (Id, Name, Format, Pattern, DateFormat?, Priority, Enabled)
 Setting               (Key, Value)
 ```
 
 - `PipelineStage.PromptInteraction`: indica se o modal de interação abre por padrão ao entrar nessa etapa (sempre opcional).
 - `CustomFieldDefinition.Type`: `Text | Number | Date | Select | Bool | Url`.
 - `Contact.CustomFields`: JSON validado pelo Service contra as definições do projeto.
+- `StageTransition` copia os nomes das etapas para o histórico sobreviver à remoção/renomeação de etapas.
+- Carimbos de sistema (`CreatedAt`, `UpdatedAt`, `At`) em UTC; horários de conversa (`OccurredAt`, `SentAt`) no horário local, como aparecem no chat.
+- Enums gravados como texto.
 - `Setting` guarda: nomes do usuário (para identificar "Eu" no WhatsApp), configuração de backup, API key.
 
 ---

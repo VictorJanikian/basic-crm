@@ -6,6 +6,7 @@
     <Project Path="src/BasicCrm.Service/BasicCrm.Service.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/BasicCrm.Infrastructure.Tests/BasicCrm.Infrastructure.Tests.csproj" />
     <Project Path="tests/BasicCrm.Service.Tests/BasicCrm.Service.Tests.csproj" />
   </Folder>
 </Solution>
