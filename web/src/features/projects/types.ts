@@ -1,3 +1,4 @@
+import type { CustomField } from '@/features/customFields/types'
 import type { Stage } from '@/features/stages/types'
 
 export type ProjectSummary = {
@@ -11,6 +12,7 @@ export type ProjectSummary = {
 
 export type ProjectDetail = ProjectSummary & {
   stages: Stage[]
+  customFields: CustomField[]
 }
 
 export type ProjectInput = {

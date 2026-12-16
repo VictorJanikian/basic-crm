@@ -1,30 +1,33 @@
+import type { MouseEvent } from 'react'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { splitStages } from '@/features/stages/pipeline'
 import type { Stage } from '@/features/stages/types'
 import { cn } from '@/lib/utils'
 
 type StatusDotsProps = {
   stages: Stage[]
   currentStageId: number | null
+  onSelectStage?: (stage: Stage) => void
 }
 
-export function StatusDots({ stages, currentStageId }: StatusDotsProps) {
-  const ordered = [...stages].sort((a, b) => a.order - b.order)
-  const normalStages = ordered.filter((stage) => !stage.isExit)
-  const exitStages = ordered.filter((stage) => stage.isExit)
+export function StatusDots({ stages, currentStageId, onSelectStage }: StatusDotsProps) {
+  const { ordered, normalStages, exitStages } = splitStages(stages)
   const currentStage = ordered.find((stage) => stage.id === currentStageId)
   const currentNormalIndex = currentStage && !currentStage.isExit ? normalStages.indexOf(currentStage) : -1
 
   return (
-    <div className="flex items-center gap-1.5">
+    <div className={cn("flex items-center", onSelectStage ? "gap-0.5" : "gap-1.5")}>
       {normalStages.map((stage, index) => (
         <Dot
           key={stage.id}
           stage={stage}
           state={index === currentNormalIndex ? 'current' : index < currentNormalIndex ? 'passed' : 'upcoming'}
+          onSelect={onSelectStage}
         />
       ))}
       {exitStages.length > 0 && <span className="mx-1 h-3.5 w-px bg-neutral-200" aria-hidden />}
       {exitStages.map((stage) => (
-        <Dot key={stage.id} stage={stage} state={stage.id === currentStageId ? 'current' : 'upcoming'} />
+        <Dot key={stage.id} stage={stage} state={stage.id === currentStageId ? 'current' : 'upcoming'} onSelect={onSelectStage} />
       ))}
     </div>
   )
@@ -32,10 +35,15 @@ export function StatusDots({ stages, currentStageId }: StatusDotsProps) {
 
 type DotState = 'passed' | 'current' | 'upcoming'
 
-function Dot({ stage, state }: { stage: Stage; state: DotState }) {
-  return (
+type DotProps = {
+  stage: Stage
+  state: DotState
+  onSelect?: (stage: Stage) => void
+}
+
+function Dot({ stage, state, onSelect }: DotProps) {
+  const dot = (
     <span
-      title={stage.name}
       className={cn(
         'block rounded-full border-2 transition-all',
         state === 'current' ? 'size-3.5' : 'size-2.5',
@@ -51,5 +59,28 @@ function Dot({ stage, state }: { stage: Stage; state: DotState }) {
             }
       }
     />
+  )
+
+  if (!onSelect) return <span title={stage.name}>{dot}</span>
+
+  function handleClick(event: MouseEvent) {
+    event.stopPropagation()
+    if (state !== 'current') onSelect!(stage)
+  }
+
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button
+          type="button"
+          onClick={handleClick}
+          aria-label={state === 'current' ? `Etapa atual: ${stage.name}` : `Mover para ${stage.name}`}
+          className="flex size-5 items-center justify-center rounded-full transition-transform hover:scale-125 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        >
+          {dot}
+        </button>
+      </TooltipTrigger>
+      <TooltipContent>{state === 'current' ? stage.name : `Mover para ${stage.name}`}</TooltipContent>
+    </Tooltip>
   )
 }

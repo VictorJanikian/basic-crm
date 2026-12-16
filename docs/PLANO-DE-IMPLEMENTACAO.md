@@ -172,7 +172,7 @@ Cada fase termina com algo **utilizável e testável**.
 **Pronto quando:** os testes com as amostras de WhatsApp e Instagram passam.
 
 ### Fase 5 — Mover status + registrar interação
-- Service: `MoveContactStage` (avançar, voltar ou pular para qualquer etapa) com interação opcional, gravando `StageTransition`.
+- Service: mover/avançar etapa já existe desde a Fase 3; aqui ganha a interação opcional vinculada à `StageTransition`.
 - Service: `PreviewConversation` (não persiste) e `SaveInteraction`.
 - Tela:
   - clique na coluna de status → avança; clique numa bolinha → vai para ela;

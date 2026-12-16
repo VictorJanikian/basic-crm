@@ -22,6 +22,7 @@ import { useDeleteProject, useProject, useSetProjectArchived, useUpdateProject }
 import type { ProjectDetail } from '@/features/projects/types'
 import { useProjectIdParam } from '@/features/projects/useProjectIdParam'
 import { StageEditor } from '@/features/stages/StageEditor'
+import { CustomFieldsEditor } from '@/features/customFields/CustomFieldsEditor'
 import { NotFoundState } from './NotFoundState'
 
 export function ProjectSettingsPage() {
@@ -69,17 +70,29 @@ export function ProjectSettingsPage() {
           <StageEditor projectId={project.id} stages={project.stages} />
         </Section>
 
+        <Section
+          title="Campos personalizados"
+          description="Informações extras dos contatos deste projeto. Aparecem como colunas na tabela e no formulário."
+        >
+          <CustomFieldsEditor projectId={project.id} fields={project.customFields} />
+        </Section>
+
         <DangerZone project={project} />
       </div>
     </div>
   )
 }
 
-function Section({ title, aside, children }: { title: string; aside?: ReactNode; children: ReactNode }) {
+type SectionProps = { title: string; description?: string; aside?: ReactNode; children: ReactNode }
+
+function Section({ title, description, aside, children }: SectionProps) {
   return (
     <section className="rounded-2xl border border-neutral-200 p-6">
       <div className="mb-5 flex items-center justify-between gap-4">
-        <h2 className="text-base font-semibold tracking-tight">{title}</h2>
+        <div>
+          <h2 className="text-base font-semibold tracking-tight">{title}</h2>
+          {description && <p className="mt-0.5 text-sm text-neutral-500">{description}</p>}
+        </div>
         {aside}
       </div>
       {children}

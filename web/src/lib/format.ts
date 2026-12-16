@@ -1,0 +1,30 @@
+const relativeTime = new Intl.RelativeTimeFormat('pt-BR', { numeric: 'auto' })
+const dateFormat = new Intl.DateTimeFormat('pt-BR')
+const numberFormat = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 })
+
+export function formatRelativeDays(isoDate: string, now = new Date()) {
+  const startOfDay = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime()
+  const days = Math.round((startOfDay(new Date(isoDate)) - startOfDay(now)) / 86_400_000)
+
+  if (days > -1) return 'hoje'
+  if (days > -30) return relativeTime.format(days, 'day')
+  if (days > -365) return relativeTime.format(Math.round(days / 30), 'month')
+  return relativeTime.format(Math.round(days / 365), 'year')
+}
+
+export function formatDateOnly(isoDate: string) {
+  const [year, month, day] = isoDate.split('-').map(Number)
+  return dateFormat.format(new Date(year, month - 1, day))
+}
+
+export function formatNumber(value: number) {
+  return numberFormat.format(value)
+}
+
+export function displayHost(url: string) {
+  try {
+    return new URL(url).host.replace(/^www\./, '')
+  } catch {
+    return url
+  }
+}
