@@ -101,7 +101,7 @@ BasicCrm.Host/
 
 ```
 Project               (Id, Name, Color, CreatedAt, ArchivedAt?)
-PipelineStage         (Id, ProjectId, Name, Order, Color, PromptInteraction)
+PipelineStage         (Id, ProjectId, Name, Order, Color, PromptInteraction, IsExit)
 CustomFieldDefinition (Id, ProjectId, Key, Label, Type, Options?, Order, Required)
 Contact               (Id, ProjectId, StageId, Name, Company?, Phone?, Email?,
                        Instagram?, Source?, Notes?, CustomFields (JSON),
@@ -115,6 +115,7 @@ Setting               (Key, Value)
 ```
 
 - `PipelineStage.PromptInteraction`: indica se o modal de interação abre por padrão ao entrar nessa etapa (sempre opcional).
+- `PipelineStage.IsExit`: etapa de saída (ex.: Perdido). Fica fora da sequência do "avançar", separada por um divisor na coluna de status, e só é alcançada por clique direto.
 - `CustomFieldDefinition.Type`: `Text | Number | Date | Select | Bool | Url`.
 - `Contact.CustomFields`: JSON validado pelo Service contra as definições do projeto.
 - `StageTransition` copia os nomes das etapas para o histórico sobreviver à remoção/renomeação de etapas.
@@ -148,7 +149,7 @@ Cada fase termina com algo **utilizável e testável**.
 - Service: etapas (criar, renomear, trocar cor, reordenar, remover — bloqueado se houver contatos na etapa).
 - API + telas: lista de projetos (sidebar), configuração do funil com arrastar e soltar.
 
-**Pronto quando:** consigo criar os projetos Vila e Sites Advocacia, cada um com seu funil.
+**Pronto quando:** consigo criar os projetos Lila e Sites Advocacia, cada um com seu funil.
 
 ### Fase 3 — Contatos e campos personalizados
 - Service: CRUD de contatos, busca, ordenação; definição de campos personalizados e validação dos valores.

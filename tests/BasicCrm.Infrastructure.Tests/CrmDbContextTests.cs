@@ -141,10 +141,41 @@ public sealed class CrmDbContextTests : IDisposable
         Assert.Equal("Instagram", storedChannel);
     }
 
+    [Fact]
+    public async Task System_timestamps_come_back_as_utc_and_conversation_times_as_wall_clock()
+    {
+        var createdAt = new DateTime(2026, 12, 13, 21, 15, 0, DateTimeKind.Utc);
+        var sentAt = new DateTime(2026, 12, 13, 18, 15, 0);
+        int contactId;
+        await using (var dbContext = CreateDbContext())
+        {
+            var contact = await SeedContactAsync(dbContext);
+            contact.CreatedAt = createdAt;
+            contact.Interactions.Add(new Interaction
+            {
+                OccurredAt = sentAt,
+                Messages = [new Message { Sender = MessageSender.Me, Text = "Oi", SentAt = sentAt }],
+            });
+            await dbContext.SaveChangesAsync();
+            contactId = contact.Id;
+        }
+
+        await using (var dbContext = CreateDbContext())
+        {
+            var contact = await dbContext.Contacts.SingleAsync(c => c.Id == contactId);
+            var message = await dbContext.Messages.SingleAsync();
+
+            Assert.Equal(DateTimeKind.Utc, contact.CreatedAt.Kind);
+            Assert.Equal(createdAt, contact.CreatedAt);
+            Assert.Equal(DateTimeKind.Unspecified, message.SentAt!.Value.Kind);
+            Assert.Equal(sentAt, message.SentAt.Value);
+        }
+    }
+
     private static async Task<Contact> SeedContactAsync(CrmDbContext dbContext)
     {
         var stage = new PipelineStage { Name = "Prospectar", Color = "#a3a3a3", Order = 1 };
-        var project = new Project { Name = "Vila", Color = "#6366f1", Stages = [stage] };
+        var project = new Project { Name = "Lila", Color = "#6366f1", Stages = [stage] };
         var contact = new Contact { Name = "Fulano", Project = project, Stage = stage };
 
         dbContext.Contacts.Add(contact);

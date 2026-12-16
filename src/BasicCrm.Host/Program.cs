@@ -1,18 +1,32 @@
+using System.Text.Json.Serialization;
 using BasicCrm.Host.Api;
 using BasicCrm.Infrastructure;
+using BasicCrm.Service;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddInfrastructure(builder.Configuration);
+builder.Services.AddServices();
+
+builder.Services.ConfigureHttpJsonOptions(options =>
+    options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<ServiceExceptionHandler>();
 
 var app = builder.Build();
 
 await app.Services.InitializeDatabaseAsync();
 
+app.UseExceptionHandler();
+app.UseStatusCodePages();
 app.UseDefaultFiles();
 app.UseStaticFiles();
 
-app.MapGroup("/api").MapHealthEndpoints();
+var api = app.MapGroup("/api");
+api.MapHealthEndpoints();
+api.MapProjectEndpoints();
+api.MapStageEndpoints();
+api.MapFallback(() => Results.NotFound());
 
 app.MapFallbackToFile("index.html");
 

@@ -8,6 +8,7 @@ public class InteractionConfiguration : IEntityTypeConfiguration<Interaction>
 {
     public void Configure(EntityTypeBuilder<Interaction> builder)
     {
+        builder.Property(interaction => interaction.OccurredAt).HasConversion(LocalWallClockConverter.Instance);
         builder.Property(interaction => interaction.Channel).HasMaxLength(20);
 
         builder.HasMany(interaction => interaction.Messages)

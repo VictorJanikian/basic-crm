@@ -17,6 +17,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\BasicCrm.Service\BasicCrm.Service.csproj" />
+    <ProjectReference Include="..\..\src\BasicCrm.Infrastructure\BasicCrm.Infrastructure.csproj" />
   </ItemGroup>
 
 </Project>
