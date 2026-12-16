@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using BasicCrm.Host.Api;
+using BasicCrm.Host.Security;
 using BasicCrm.Infrastructure;
 using BasicCrm.Service;
 
@@ -18,6 +19,7 @@ var app = builder.Build();
 await app.Services.InitializeDatabaseAsync();
 
 app.UseExceptionHandler();
+app.UseMiddleware<CrossSiteRequestGuard>();
 app.UseStatusCodePages();
 app.UseDefaultFiles();
 app.UseStaticFiles();
