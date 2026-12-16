@@ -63,6 +63,9 @@ namespace BasicCrm.Infrastructure.Persistence.Migrations
                         .HasMaxLength(120)
                         .HasColumnType("TEXT");
 
+                    b.Property<DateTime>("StageChangedAt")
+                        .HasColumnType("TEXT");
+
                     b.Property<int>("StageId")
                         .HasColumnType("INTEGER");
 

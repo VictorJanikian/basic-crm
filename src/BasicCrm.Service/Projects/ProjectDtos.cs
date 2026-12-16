@@ -1,3 +1,4 @@
+using BasicCrm.Service.CustomFields;
 using BasicCrm.Service.Stages;
 
 namespace BasicCrm.Service.Projects;
@@ -11,7 +12,8 @@ public record ProjectDetailDto(
     bool IsArchived,
     int ContactCount,
     DateTime CreatedAt,
-    IReadOnlyList<StageDto> Stages);
+    IReadOnlyList<StageDto> Stages,
+    IReadOnlyList<CustomFieldDto> CustomFields);
 
 public record CreateProjectRequest(string Name, string Color);
 

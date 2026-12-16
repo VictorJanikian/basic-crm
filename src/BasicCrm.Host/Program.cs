@@ -28,6 +28,8 @@ var api = app.MapGroup("/api");
 api.MapHealthEndpoints();
 api.MapProjectEndpoints();
 api.MapStageEndpoints();
+api.MapCustomFieldEndpoints();
+api.MapContactEndpoints();
 api.MapFallback(() => Results.NotFound());
 
 app.MapFallbackToFile("index.html");

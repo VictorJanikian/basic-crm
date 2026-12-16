@@ -17,6 +17,7 @@ public class Contact
     public Dictionary<string, JsonElement> CustomFields { get; set; } = [];
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
+    public DateTime StageChangedAt { get; set; }
 
     public Project? Project { get; set; }
     public PipelineStage? Stage { get; set; }

@@ -1,0 +1,249 @@
+using System.Text.Json;
+using BasicCrm.Entities;
+using BasicCrm.Service.Common;
+using BasicCrm.Service.Contacts;
+using BasicCrm.Service.CustomFields;
+using BasicCrm.Service.Projects;
+using BasicCrm.Service.Stages;
+using BasicCrm.Service.Tests.Support;
+using Microsoft.EntityFrameworkCore;
+
+namespace BasicCrm.Service.Tests.Contacts;
+
+public sealed class ContactServiceTests : IDisposable
+{
+    private readonly TestDatabase _database = new();
+    private readonly FixedClock _clock = new();
+
+    public void Dispose() => _database.Dispose();
+
+    private ContactService CreateService() => new(_database.CreateDbContext(), _clock);
+
+    private async Task<ProjectDetailDto> CreateProjectAsync(string name = "Lila") =>
+        await new ProjectService(_database.CreateDbContext(), _clock).CreateAsync(new CreateProjectRequest(name, "#ec4899"));
+
+    private static int StageId(ProjectDetailDto project, string stageName) => project.Stages.Single(s => s.Name == stageName).Id;
+
+    private static Dictionary<string, JsonElement> Fields(params (string Key, object? Value)[] values) =>
+        values.ToDictionary(v => v.Key, v => JsonSerializer.SerializeToElement(v.Value));
+
+    [Fact]
+    public async Task New_contact_starts_in_the_first_normal_stage_and_records_the_entry()
+    {
+        var project = await CreateProjectAsync();
+
+        var contact = await CreateService().CreateAsync(project.Id, new CreateContactRequest("Tha Vida"));
+
+        Assert.Equal(StageId(project, "Prospectar"), contact.StageId);
+        Assert.Equal(_clock.UtcNow, contact.StageChangedAt);
+        await using var db = _database.CreateDbContext();
+        var transition = await db.StageTransitions.SingleAsync();
+        Assert.Null(transition.FromStageId);
+        Assert.Equal("Prospectar", transition.ToStageName);
+    }
+
+    [Fact]
+    public async Task Contact_can_be_created_directly_in_a_given_stage()
+    {
+        var project = await CreateProjectAsync();
+
+        var contact = await CreateService().CreateAsync(project.Id, new CreateContactRequest("Fulano", StageId: StageId(project, "Follow-up")));
+
+        Assert.Equal(StageId(project, "Follow-up"), contact.StageId);
+    }
+
+    [Fact]
+    public async Task Stage_from_another_project_is_rejected()
+    {
+        var lila = await CreateProjectAsync();
+        var other = await CreateProjectAsync("Sites Advocacia");
+
+        await Assert.ThrowsAsync<BusinessRuleException>(
+            () => CreateService().CreateAsync(lila.Id, new CreateContactRequest("Fulano", StageId: other.Stages[0].Id)));
+    }
+
+    [Fact]
+    public async Task Text_fields_are_trimmed_and_blank_ones_become_null()
+    {
+        var project = await CreateProjectAsync();
+
+        var contact = await CreateService().CreateAsync(project.Id,
+            new CreateContactRequest("  Tha Vida ", Company: "   ", Email: " Tha@Exemplo.com ", Instagram: "@thavida"));
+
+        Assert.Equal("Tha Vida", contact.Name);
+        Assert.Null(contact.Company);
+        Assert.Equal("tha@exemplo.com", contact.Email);
+        Assert.Equal("thavida", contact.Instagram);
+    }
+
+    [Theory]
+    [InlineData("https://www.instagram.com/thavida/", "thavida")]
+    [InlineData("instagram.com/thavida?igsh=abc", "thavida")]
+    [InlineData("thavida", "thavida")]
+    public async Task Instagram_accepts_profile_links(string input, string expected)
+    {
+        var project = await CreateProjectAsync();
+
+        var contact = await CreateService().CreateAsync(project.Id, new CreateContactRequest("Fulano", Instagram: input));
+
+        Assert.Equal(expected, contact.Instagram);
+    }
+
+    [Theory]
+    [InlineData("sem-arroba")]
+    [InlineData("a@b")]
+    [InlineData("Fulano <a@b.com>")]
+    public async Task Invalid_emails_are_rejected(string email)
+    {
+        var project = await CreateProjectAsync();
+
+        await Assert.ThrowsAsync<BusinessRuleException>(
+            () => CreateService().CreateAsync(project.Id, new CreateContactRequest("Fulano", Email: email)));
+    }
+
+    [Fact]
+    public async Task Custom_fields_are_validated_and_normalized()
+    {
+        var project = await CreateProjectAsync();
+        var fields = new CustomFieldService(_database.CreateDbContext());
+        await fields.CreateAsync(project.Id, new CreateCustomFieldRequest("Área", CustomFieldType.Select, ["Família", "Trabalhista"]));
+        await fields.CreateAsync(project.Id, new CreateCustomFieldRequest("Valor", CustomFieldType.Number));
+        await fields.CreateAsync(project.Id, new CreateCustomFieldRequest("Reunião", CustomFieldType.Date));
+        await fields.CreateAsync(project.Id, new CreateCustomFieldRequest("Tem site?", CustomFieldType.Bool));
+        await fields.CreateAsync(project.Id, new CreateCustomFieldRequest("Site", CustomFieldType.Url));
+        await fields.CreateAsync(project.Id, new CreateCustomFieldRequest("Indicação", CustomFieldType.Text));
+
+        var contact = await CreateService().CreateAsync(project.Id, new CreateContactRequest("Dra. Ana", CustomFields: Fields(
+            ("area", "família"),
+            ("valor", "2.500,50".Replace(".", "")),
+            ("reuniao", "2026-12-20"),
+            ("tem_site", false),
+            ("site", "ana.adv.br"),
+            ("indicacao", "   "))));
+
+        Assert.Equal("Família", contact.CustomFields["area"].GetString());
+        Assert.Equal(2500.50m, contact.CustomFields["valor"].GetDecimal());
+        Assert.Equal("2026-12-20", contact.CustomFields["reuniao"].GetString());
+        Assert.False(contact.CustomFields["tem_site"].GetBoolean());
+        Assert.Equal("https://ana.adv.br/", contact.CustomFields["site"].GetString());
+        Assert.False(contact.CustomFields.ContainsKey("indicacao"));
+    }
+
+    [Theory]
+    [InlineData("area", "Cível")]
+    [InlineData("valor", "muito")]
+    [InlineData("reuniao", "20/12/2026")]
+    [InlineData("tem_site", "sim")]
+    [InlineData("inexistente", "x")]
+    public async Task Invalid_custom_field_values_are_rejected(string key, string value)
+    {
+        var project = await CreateProjectAsync();
+        var fields = new CustomFieldService(_database.CreateDbContext());
+        await fields.CreateAsync(project.Id, new CreateCustomFieldRequest("Área", CustomFieldType.Select, ["Família"]));
+        await fields.CreateAsync(project.Id, new CreateCustomFieldRequest("Valor", CustomFieldType.Number));
+        await fields.CreateAsync(project.Id, new CreateCustomFieldRequest("Reunião", CustomFieldType.Date));
+        await fields.CreateAsync(project.Id, new CreateCustomFieldRequest("Tem site?", CustomFieldType.Bool));
+
+        await Assert.ThrowsAsync<BusinessRuleException>(
+            () => CreateService().CreateAsync(project.Id, new CreateContactRequest("Fulano", CustomFields: Fields((key, value)))));
+    }
+
+    [Fact]
+    public async Task Required_custom_fields_must_be_filled()
+    {
+        var project = await CreateProjectAsync();
+        await new CustomFieldService(_database.CreateDbContext())
+            .CreateAsync(project.Id, new CreateCustomFieldRequest("Cidade", CustomFieldType.Text, Required: true));
+
+        var error = await Assert.ThrowsAsync<BusinessRuleException>(
+            () => CreateService().CreateAsync(project.Id, new CreateContactRequest("Fulano")));
+        Assert.Contains("Cidade", error.Message);
+    }
+
+    [Fact]
+    public async Task Advance_follows_the_normal_stages_and_stops_at_the_last_one()
+    {
+        var project = await CreateProjectAsync();
+        var contact = await CreateService().CreateAsync(project.Id, new CreateContactRequest("Fulano"));
+
+        var visited = new List<int>();
+        for (var step = 0; step < 3; step++)
+        {
+            _clock.UtcNow = _clock.UtcNow.AddHours(1);
+            contact = await CreateService().AdvanceAsync(project.Id, contact.Id);
+            visited.Add(contact.StageId);
+        }
+
+        Assert.Equal([StageId(project, "Prospectado"), StageId(project, "Follow-up"), StageId(project, "Fechado")], visited);
+        Assert.Equal(_clock.UtcNow, contact.StageChangedAt);
+        await Assert.ThrowsAsync<BusinessRuleException>(() => CreateService().AdvanceAsync(project.Id, contact.Id));
+    }
+
+    [Fact]
+    public async Task Advance_skips_exit_stages_placed_between_normal_ones_in_the_order()
+    {
+        var project = await CreateProjectAsync();
+        await new StageService(_database.CreateDbContext())
+            .CreateAsync(project.Id, new CreateStageRequest("Sem interesse", "#64748b", IsExit: true));
+        var contact = await CreateService().CreateAsync(project.Id, new CreateContactRequest("Fulano", StageId: StageId(project, "Follow-up")));
+
+        contact = await CreateService().AdvanceAsync(project.Id, contact.Id);
+
+        Assert.Equal(StageId(project, "Fechado"), contact.StageId);
+    }
+
+    [Fact]
+    public async Task Contact_in_an_exit_stage_cannot_advance_but_can_return_to_the_pipeline()
+    {
+        var project = await CreateProjectAsync();
+        var contact = await CreateService().CreateAsync(project.Id, new CreateContactRequest("Fulano"));
+
+        contact = await CreateService().MoveToStageAsync(project.Id, contact.Id, new MoveContactStageRequest(StageId(project, "Perdido")));
+        await Assert.ThrowsAsync<BusinessRuleException>(() => CreateService().AdvanceAsync(project.Id, contact.Id));
+
+        contact = await CreateService().MoveToStageAsync(project.Id, contact.Id, new MoveContactStageRequest(StageId(project, "Follow-up")));
+        Assert.Equal(StageId(project, "Follow-up"), contact.StageId);
+
+        await using var db = _database.CreateDbContext();
+        var history = await db.StageTransitions.OrderBy(t => t.Id).Select(t => $"{t.FromStageName}>{t.ToStageName}").ToListAsync();
+        Assert.Equal([">Prospectar", "Prospectar>Perdido", "Perdido>Follow-up"], history);
+    }
+
+    [Fact]
+    public async Task Moving_to_the_current_stage_does_not_record_a_transition()
+    {
+        var project = await CreateProjectAsync();
+        var contact = await CreateService().CreateAsync(project.Id, new CreateContactRequest("Fulano"));
+
+        await CreateService().MoveToStageAsync(project.Id, contact.Id, new MoveContactStageRequest(contact.StageId));
+
+        await using var db = _database.CreateDbContext();
+        Assert.Equal(1, await db.StageTransitions.CountAsync());
+    }
+
+    [Fact]
+    public async Task Contact_from_another_project_is_not_found()
+    {
+        var lila = await CreateProjectAsync();
+        var other = await CreateProjectAsync("Sites Advocacia");
+        var contact = await CreateService().CreateAsync(lila.Id, new CreateContactRequest("Fulano"));
+
+        await Assert.ThrowsAsync<NotFoundException>(() => CreateService().GetAsync(other.Id, contact.Id));
+    }
+
+    [Fact]
+    public async Task Update_changes_data_but_keeps_the_stage()
+    {
+        var project = await CreateProjectAsync();
+        var contact = await CreateService().CreateAsync(project.Id, new CreateContactRequest("Fulano", StageId: StageId(project, "Follow-up")));
+        _clock.UtcNow = _clock.UtcNow.AddDays(1);
+
+        var updated = await CreateService().UpdateAsync(project.Id, contact.Id, new ContactInput("Fulano de Tal", Company: "Escritório X"));
+
+        Assert.Equal("Fulano de Tal", updated.Name);
+        Assert.Equal("Escritório X", updated.Company);
+        Assert.Equal(contact.StageId, updated.StageId);
+        Assert.Equal(_clock.UtcNow, updated.UpdatedAt);
+        Assert.Equal(contact.StageChangedAt, updated.StageChangedAt);
+    }
+}

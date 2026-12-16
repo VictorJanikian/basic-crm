@@ -1,6 +1,7 @@
 using BasicCrm.Entities;
 using BasicCrm.Service.Abstractions;
 using BasicCrm.Service.Common;
+using BasicCrm.Service.CustomFields;
 using BasicCrm.Service.Stages;
 using Microsoft.EntityFrameworkCore;
 
@@ -37,13 +38,15 @@ public class ProjectService(ICrmDbContext db, IClock clock)
                         s.Id, s.Name, s.Order, s.Color, s.PromptInteraction, s.IsExit,
                         db.Contacts.Count(c => c.StageId == s.Id)))
                     .ToList(),
+                CustomFields = p.CustomFields.OrderBy(f => f.Order).ToList(),
             })
             .SingleOrDefaultAsync(cancellationToken)
             ?? throw new NotFoundException("Projeto não encontrado.");
 
         return new ProjectDetailDto(
             project.Id, project.Name, project.Color, project.ArchivedAt != null,
-            project.ContactCount, project.CreatedAt, project.Stages);
+            project.ContactCount, project.CreatedAt, project.Stages,
+            project.CustomFields.Select(CustomFieldDto.From).ToList());
     }
 
     public async Task<ProjectDetailDto> CreateAsync(CreateProjectRequest request, CancellationToken cancellationToken = default)

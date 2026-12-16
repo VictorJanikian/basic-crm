@@ -1,3 +1,5 @@
+using BasicCrm.Service.Contacts;
+using BasicCrm.Service.CustomFields;
 using BasicCrm.Service.Projects;
 using BasicCrm.Service.Stages;
 using Microsoft.Extensions.DependencyInjection;
@@ -10,6 +12,8 @@ public static class DependencyInjection
     {
         services.AddScoped<ProjectService>();
         services.AddScoped<StageService>();
+        services.AddScoped<CustomFieldService>();
+        services.AddScoped<ContactService>();
         return services;
     }
 }
