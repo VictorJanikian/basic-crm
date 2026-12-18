@@ -1,3 +1,4 @@
+using BasicCrm.Service.ChatParsing;
 using BasicCrm.Service.Contacts;
 using BasicCrm.Service.CustomFields;
 using BasicCrm.Service.Projects;
@@ -14,6 +15,7 @@ public static class DependencyInjection
         services.AddScoped<StageService>();
         services.AddScoped<CustomFieldService>();
         services.AddScoped<ContactService>();
+        services.AddScoped<ParserProfileService>();
         return services;
     }
 }

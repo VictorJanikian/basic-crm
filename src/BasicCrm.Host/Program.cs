@@ -3,6 +3,7 @@ using BasicCrm.Host.Api;
 using BasicCrm.Host.Security;
 using BasicCrm.Infrastructure;
 using BasicCrm.Service;
+using BasicCrm.Service.ChatParsing;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -17,6 +18,10 @@ builder.Services.AddExceptionHandler<ServiceExceptionHandler>();
 var app = builder.Build();
 
 await app.Services.InitializeDatabaseAsync();
+await using (var scope = app.Services.CreateAsyncScope())
+{
+    await scope.ServiceProvider.GetRequiredService<ParserProfileService>().EnsureDefaultsAsync();
+}
 
 app.UseExceptionHandler();
 app.UseMiddleware<CrossSiteRequestGuard>();

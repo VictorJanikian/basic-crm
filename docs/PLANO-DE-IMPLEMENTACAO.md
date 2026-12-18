@@ -166,8 +166,8 @@ Cada fase termina com algo **utilizável e testável**.
 - **WhatsApp:** `[HH:mm, dd/MM/yyyy] Nome: texto`, variações `[data, hora]`, exportação `data hora - Nome:`, segundos, linhas de continuação (inclusive em branco), remoção de caracteres invisíveis.
 - **Instagram Web:** cada linha não vazia vira um balão; linhas de horário (`Sáb, 12:53`, `Hoje 14:00`, `Ontem 09:10`, `13 de dez. 18:00`) viram separadores com data resolvida relativa ao dia da colagem; balões saem sem lado definido.
 - **Genérico:** fallback de uma linha por balão, sem lado definido.
-- `SenderResolver`: nomes configurados como do usuário → `Me`; demais → `Contact`; aviso se houver mais de dois nomes.
-- Detecção de formato por pontuação (percentual de linhas reconhecidas), respeitando a prioridade dos `ParserProfile`.
+- `SenderResolver`: nomes configurados como do usuário → `Me`; demais → `Contact`; aviso se houver mais de dois nomes. Se não der para saber qual nome é o do usuário, os balões ficam sem lado definido e a tela pergunta.
+- Detecção de formato pelo número de linhas reconhecidas; a prioridade dos `ParserProfile` desempata. Os perfis padrão são criados na primeira inicialização.
 
 **Pronto quando:** os testes com as amostras de WhatsApp e Instagram passam.
 
