@@ -28,6 +28,20 @@ public sealed class ContactServiceTests : IDisposable
         values.ToDictionary(v => v.Key, v => JsonSerializer.SerializeToElement(v.Value));
 
     [Fact]
+    public async Task Contacts_are_listed_from_the_most_recently_added()
+    {
+        var project = await CreateProjectAsync();
+        await CreateService().CreateAsync(project.Id, new CreateContactRequest("Bruna"));
+        _clock.UtcNow = _clock.UtcNow.AddMinutes(1);
+        await CreateService().CreateAsync(project.Id, new CreateContactRequest("Ana"));
+        await CreateService().CreateAsync(project.Id, new CreateContactRequest("Carla"));
+
+        var contacts = await CreateService().ListAsync(project.Id);
+
+        Assert.Equal(["Carla", "Ana", "Bruna"], contacts.Select(c => c.Name));
+    }
+
+    [Fact]
     public async Task New_contact_starts_in_the_first_normal_stage_and_records_the_entry()
     {
         var project = await CreateProjectAsync();

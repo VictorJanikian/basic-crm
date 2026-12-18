@@ -15,7 +15,8 @@ public partial class ContactService(ICrmDbContext db, IClock clock)
         await EnsureProjectExistsAsync(projectId, cancellationToken);
         var contacts = await db.Contacts
             .Where(c => c.ProjectId == projectId)
-            .OrderBy(c => c.Name)
+            .OrderByDescending(c => c.CreatedAt)
+            .ThenByDescending(c => c.Id)
             .ToListAsync(cancellationToken);
         return contacts.Select(ContactDto.From).ToList();
     }

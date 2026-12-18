@@ -23,14 +23,15 @@ type ContactsTableProps = {
 }
 
 export function ContactsTable({ contacts, stages, customFields, onOpenContact, onMoveContact }: ContactsTableProps) {
-  const [sort, setSort] = useState<Sort>({ key: 'name', direction: 'asc' })
+  const [sort, setSort] = useState<Sort | null>(null)
   const stageById = new Map(stages.map((stage) => [stage.id, stage]))
-  const sortedContacts = sortContacts(contacts, sort, stageById)
+  const sortedContacts = sort ? sortContacts(contacts, sort, stageById) : contacts
 
   function toggleSort(key: SortKey) {
-    setSort((current) =>
-      current.key === key ? { key, direction: current.direction === 'asc' ? 'desc' : 'asc' } : { key, direction: 'asc' },
-    )
+    setSort((current) => {
+      if (current?.key !== key) return { key, direction: 'asc' }
+      return current.direction === 'asc' ? { key, direction: 'desc' } : null
+    })
   }
 
   return (
@@ -151,19 +152,19 @@ function Header({ children, className }: { children: ReactNode; className?: stri
 type SortableHeaderProps = {
   label: string
   sortKey: SortKey
-  sort: Sort
+  sort: Sort | null
   onSort: (key: SortKey) => void
   className?: string
 }
 
 function SortableHeader({ label, sortKey, sort, onSort, className }: SortableHeaderProps) {
-  const active = sort.key === sortKey
-  const Icon = sort.direction === 'asc' ? ArrowUpIcon : ArrowDownIcon
+  const direction = sort?.key === sortKey ? sort.direction : null
+  const Icon = direction === 'asc' ? ArrowUpIcon : ArrowDownIcon
   return (
-    <th className={cn('py-2.5 pr-4 font-medium whitespace-nowrap', className)} aria-sort={active ? (sort.direction === 'asc' ? 'ascending' : 'descending') : undefined}>
-      <button type="button" onClick={() => onSort(sortKey)} className={cn('inline-flex items-center gap-1 hover:text-neutral-900', active && 'text-neutral-900')}>
+    <th className={cn('py-2.5 pr-4 font-medium whitespace-nowrap', className)} aria-sort={direction ? (direction === 'asc' ? 'ascending' : 'descending') : undefined}>
+      <button type="button" onClick={() => onSort(sortKey)} className={cn('inline-flex items-center gap-1 hover:text-neutral-900', direction && 'text-neutral-900')}>
         {label}
-        {active && <Icon className="size-3" />}
+        {direction && <Icon className="size-3" />}
       </button>
     </th>
   )
