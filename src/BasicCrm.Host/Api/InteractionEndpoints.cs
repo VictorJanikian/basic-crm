@@ -9,6 +9,12 @@ public static class InteractionEndpoints
         api.MapPost("/conversations/preview", (PreviewConversationRequest request, InteractionService service, CancellationToken ct) =>
             service.PreviewAsync(request, ct)).WithTags("Interactions");
 
+        api.MapGet("/projects/{projectId:int}/interactions/recent", (int projectId, InteractionService service, CancellationToken ct) =>
+            service.ListRecentAsync(projectId, ct)).WithTags("Interactions");
+
+        api.MapGet("/projects/{projectId:int}/contacts/{contactId:int}/history", (int projectId, int contactId, InteractionService service, CancellationToken ct) =>
+            service.GetHistoryAsync(projectId, contactId, ct)).WithTags("Interactions");
+
         var interactions = api.MapGroup("/projects/{projectId:int}/contacts/{contactId:int}/interactions").WithTags("Interactions");
 
         interactions.MapGet("/", (int projectId, int contactId, InteractionService service, CancellationToken ct) =>

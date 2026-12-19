@@ -1,3 +1,5 @@
 export const interactionKeys = {
-  list: (contactId: number) => ['interactions', contactId] as const,
+  all: ['interactions'] as const,
+  history: (contactId: number) => ['interactions', 'history', contactId] as const,
+  recent: (projectId: number) => ['interactions', 'recent', projectId] as const,
 }

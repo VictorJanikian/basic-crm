@@ -1,15 +1,15 @@
 import { useDeferredValue, useState } from 'react'
 import { Link } from 'react-router'
-import { ArchiveIcon, PlusIcon, SearchIcon, SettingsIcon, UsersIcon, XIcon } from 'lucide-react'
+import { ArchiveIcon, MessagesSquareIcon, PlusIcon, SearchIcon, SettingsIcon, UsersIcon, XIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ContactFormDialog } from '@/features/contacts/ContactFormDialog'
 import { ContactsTable } from '@/features/contacts/ContactsTable'
-import { useContacts, useMoveContactStage } from '@/features/contacts/queries'
+import { useContacts } from '@/features/contacts/queries'
 import type { Contact } from '@/features/contacts/types'
-import { ContactInteractionsDialog } from '@/features/interactions/ContactInteractionsDialog'
-import { MoveStageDialog, type StageMove } from '@/features/interactions/MoveStageDialog'
+import { MoveStageDialog } from '@/features/interactions/MoveStageDialog'
+import { useStageMove } from '@/features/interactions/useStageMove'
 import { useProject } from '@/features/projects/queries'
 import { useProjectIdParam } from '@/features/projects/useProjectIdParam'
 import { splitStages } from '@/features/stages/pipeline'
@@ -24,13 +24,11 @@ export function ProjectPage() {
   const projectId = useProjectIdParam()
   const { data: project, isLoading, isError } = useProject(projectId)
   const { data: contacts = [], isLoading: contactsLoading } = useContacts(projectId)
-  const moveContact = useMoveContactStage(projectId)
+  const { stageMove, requestMove, closeMove } = useStageMove(projectId, project?.stages ?? [])
   const [search, setSearch] = useState('')
   const deferredSearch = useDeferredValue(search)
   const [stageFilter, setStageFilter] = useState<number | null>(null)
   const [dialog, setDialog] = useState<ContactDialogState>({ open: false })
-  const [stageMove, setStageMove] = useState<StageMove | null>(null)
-  const [interactionsOf, setInteractionsOf] = useState<Contact | null>(null)
 
   if (isLoading) return <PageSkeleton />
   if (isError || !project) return <NotFoundState />
@@ -39,15 +37,6 @@ export function ProjectPage() {
   const customFields = [...project.customFields].sort((a, b) => a.order - b.order)
   const visibleContacts = filterContacts(contacts, deferredSearch, stageFilter)
   const contactsByStage = countByStage(contacts)
-
-  function handleMove(contact: Contact, to: Stage) {
-    if (contact.stageId === to.id) return
-    if (to.promptInteraction) {
-      setStageMove({ contact, from: project?.stages.find((stage) => stage.id === contact.stageId), to })
-    } else {
-      moveContact.mutate({ contactId: contact.id, stageId: to.id })
-    }
-  }
 
   return (
     <div className="mx-auto max-w-[1400px] px-10 py-10">
@@ -65,6 +54,11 @@ export function ProjectPage() {
           <p className="text-sm text-neutral-500">{contacts.length === 1 ? '1 contato' : `${contacts.length} contatos`}</p>
         </div>
         <div className="flex gap-2">
+          <Button variant="outline" asChild>
+            <Link to={`/projects/${project.id}/interactions`}>
+              <MessagesSquareIcon /> Interações recentes
+            </Link>
+          </Button>
           <Button variant="outline" asChild>
             <Link to={`/projects/${project.id}/settings`}>
               <SettingsIcon /> Configurar
@@ -139,13 +133,11 @@ export function ProjectPage() {
           stages={project.stages}
           customFields={customFields}
           onOpenContact={(contact) => setDialog({ open: true, contact })}
-          onOpenInteractions={setInteractionsOf}
-          onMoveContact={handleMove}
+          onMoveContact={requestMove}
         />
       )}
 
-      <MoveStageDialog projectId={project.id} move={stageMove} onClose={() => setStageMove(null)} />
-      <ContactInteractionsDialog projectId={project.id} contact={interactionsOf} onClose={() => setInteractionsOf(null)} />
+      <MoveStageDialog projectId={project.id} move={stageMove} onClose={closeMove} />
       <ContactFormDialog
         projectId={project.id}
         stages={project.stages}

@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react'
+import { Link } from 'react-router'
 import { ArrowDownIcon, ArrowUpIcon, ChevronRightIcon, MessagesSquareIcon } from 'lucide-react'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { StatusDots } from '@/components/StatusDots'
@@ -19,11 +20,10 @@ type ContactsTableProps = {
   stages: Stage[]
   customFields: CustomField[]
   onOpenContact: (contact: Contact) => void
-  onOpenInteractions: (contact: Contact) => void
   onMoveContact: (contact: Contact, stage: Stage) => void
 }
 
-export function ContactsTable({ contacts, stages, customFields, onOpenContact, onOpenInteractions, onMoveContact }: ContactsTableProps) {
+export function ContactsTable({ contacts, stages, customFields, onOpenContact, onMoveContact }: ContactsTableProps) {
   const [sort, setSort] = useState<Sort | null>(null)
   const stageById = new Map(stages.map((stage) => [stage.id, stage]))
   const sortedContacts = sort ? sortContacts(contacts, sort, stageById) : contacts
@@ -61,7 +61,6 @@ export function ContactsTable({ contacts, stages, customFields, onOpenContact, o
               stages={stages}
               customFields={customFields}
               onOpen={() => onOpenContact(contact)}
-              onOpenInteractions={() => onOpenInteractions(contact)}
               onMove={(stage) => onMoveContact(contact, stage)}
             />
           ))}
@@ -77,11 +76,10 @@ type ContactRowProps = {
   stages: Stage[]
   customFields: CustomField[]
   onOpen: () => void
-  onOpenInteractions: () => void
   onMove: (stage: Stage) => void
 }
 
-function ContactRow({ contact, stage, stages, customFields, onOpen, onOpenInteractions, onMove }: ContactRowProps) {
+function ContactRow({ contact, stage, stages, customFields, onOpen, onMove }: ContactRowProps) {
   const color = stage?.color ?? '#a3a3a3'
   const next = nextStage(stages, contact.stageId)
 
@@ -125,18 +123,15 @@ function ContactRow({ contact, stage, stages, customFields, onOpen, onOpenIntera
       </td>
 
       <td className="py-3 pr-4">
-        <button
-          type="button"
-          aria-label={`Interações com ${contact.name}: ${contact.interactionCount}`}
-          onClick={(event) => {
-            event.stopPropagation()
-            onOpenInteractions()
-          }}
-          className="flex items-center gap-1.5 rounded-full px-2 py-1 text-xs text-neutral-500 tabular-nums transition-colors hover:bg-white hover:text-neutral-900"
+        <Link
+          to={`/projects/${contact.projectId}/contacts/${contact.id}`}
+          aria-label={`Histórico de ${contact.name}: ${contact.interactionCount} interações`}
+          onClick={(event) => event.stopPropagation()}
+          className="inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-xs text-neutral-500 tabular-nums transition-colors hover:bg-white hover:text-neutral-900"
         >
           <MessagesSquareIcon className="size-4" />
           {contact.interactionCount}
-        </button>
+        </Link>
       </td>
 
       <Cell>{contact.phone}</Cell>

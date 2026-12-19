@@ -31,6 +31,7 @@ type ContactFormDialogProps = {
   contact: Contact | null
   open: boolean
   onOpenChange: (open: boolean) => void
+  onDeleted?: () => void
 }
 
 export function ContactFormDialog(props: ContactFormDialogProps) {
@@ -56,7 +57,7 @@ function toInput(contact: Contact | null): ContactInput {
   }
 }
 
-function ContactForm({ projectId, stages, customFields, contact, onOpenChange }: ContactFormDialogProps) {
+function ContactForm({ projectId, stages, customFields, contact, onOpenChange, onDeleted }: ContactFormDialogProps) {
   const isNew = contact === null
   const { normalStages, exitStages } = splitStages(stages)
   const [input, setInput] = useState<ContactInput>(() => toInput(contact))
@@ -87,6 +88,7 @@ function ContactForm({ projectId, stages, customFields, contact, onOpenChange }:
       onSuccess: () => {
         toast.success(`"${contact.name}" excluído`)
         onOpenChange(false)
+        onDeleted?.()
       },
     })
   }

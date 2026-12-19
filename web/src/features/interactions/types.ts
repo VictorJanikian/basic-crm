@@ -40,3 +40,28 @@ export type ConversationPreview = {
   senderNames: string[]
   warnings: string[]
 }
+
+export type StageTransition = {
+  id: number
+  fromStageId: number | null
+  fromStageName: string | null
+  toStageId: number | null
+  toStageName: string
+  at: string
+  interactionId: number | null
+}
+
+export type ContactHistory = { interactions: Interaction[]; transitions: StageTransition[] }
+
+export type RecentInteraction = {
+  id: number
+  contactId: number
+  contactName: string
+  stageId: number
+  channel: InteractionChannel
+  occurredAt: string
+  summary: string | null
+  lastSender: MessageSender | null
+  lastText: string | null
+  messageCount: number
+}

@@ -22,6 +22,7 @@ function useRefreshProjectAndContacts(projectId: number) {
     Promise.all([
       queryClient.invalidateQueries({ queryKey: contactKeys.list(projectId) }),
       queryClient.invalidateQueries({ queryKey: projectKeys.all }),
+      queryClient.invalidateQueries({ queryKey: interactionKeys.all }),
     ])
 }
 
@@ -70,11 +71,11 @@ export function useMoveContactStage(projectId: number) {
     onError: (_error, _variables, context) => {
       if (context?.previous) queryClient.setQueryData(listKey, context.previous)
     },
-    onSettled: (_data, _error, { contactId }) =>
+    onSettled: () =>
       Promise.all([
         queryClient.invalidateQueries({ queryKey: listKey }),
         queryClient.invalidateQueries({ queryKey: projectKeys.detail(projectId) }),
-        queryClient.invalidateQueries({ queryKey: interactionKeys.list(contactId) }),
+        queryClient.invalidateQueries({ queryKey: interactionKeys.all }),
       ]),
   })
 }

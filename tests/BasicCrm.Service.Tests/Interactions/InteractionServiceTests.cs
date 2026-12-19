@@ -108,4 +108,36 @@ public sealed class InteractionServiceTests : IDisposable
         await using var db = _database.CreateDbContext();
         Assert.False(await db.Messages.AnyAsync());
     }
+
+    [Fact]
+    public async Task History_brings_the_interactions_and_the_stage_changes()
+    {
+        var contact = await CreateContactAsync();
+        await using var db = _database.CreateDbContext();
+        var target = await db.PipelineStages.SingleAsync(s => s.Name == "Prospectado");
+        _clock.UtcNow = _clock.UtcNow.AddMinutes(5);
+        await new ContactService(_database.CreateDbContext(), _clock).MoveToStageAsync(contact.ProjectId, contact.Id, new(
+            target.Id, new(InteractionChannel.WhatsApp, Messages: [new(MessageSender.Me, null, "Oi")])));
+
+        var history = await CreateService().GetHistoryAsync(contact.ProjectId, contact.Id);
+
+        Assert.Equal(["Prospectado", "Prospectar"], history.Transitions.Select(t => t.ToStageName));
+        Assert.Equal(Assert.Single(history.Interactions).Id, history.Transitions[0].InteractionId);
+    }
+
+    [Fact]
+    public async Task Recent_interactions_come_newest_first_with_the_last_message()
+    {
+        var contact = await CreateContactAsync();
+        await CreateService().CreateAsync(contact.ProjectId, contact.Id, new(InteractionChannel.Call, new DateTime(2026, 12, 1), Summary: "Ligação"));
+        await CreateService().CreateAsync(contact.ProjectId, contact.Id, new(
+            InteractionChannel.WhatsApp, new DateTime(2026, 12, 5), Messages: [new(MessageSender.Me, null, "Oi"), new(MessageSender.Contact, null, "Olá")]));
+
+        var recent = await CreateService().ListRecentAsync(contact.ProjectId);
+
+        Assert.Equal([InteractionChannel.WhatsApp, InteractionChannel.Call], recent.Select(r => r.Channel));
+        Assert.Equal(("Tha Vida", "Olá", 2), (recent[0].ContactName, recent[0].LastText, recent[0].MessageCount));
+        Assert.Null(recent[1].LastText);
+        await Assert.ThrowsAsync<NotFoundException>(() => CreateService().ListRecentAsync(contact.ProjectId + 1));
+    }
 }

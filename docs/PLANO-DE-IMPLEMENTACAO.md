@@ -189,7 +189,8 @@ Cada fase termina com algo **utilizável e testável**.
 ### Fase 6 — Tela de interações
 - Timeline por contato em estilo chat (Eu à direita, Contato à esquerda), divisórias de data, marcação das mudanças de etapa.
 - Edição e inclusão avulsa já existem desde a Fase 5; aqui passam a fazer parte da timeline.
-- Visão geral por projeto: interações recentes.
+- Visão geral por projeto: as 100 interações mais recentes.
+- A tela do contato (`/projects/:id/contacts/:id`) substitui a lista simples da Fase 5 e também permite mudar o status e editar o contato.
 
 **Pronto quando:** consigo navegar pelo histórico de qualquer contato de forma agradável.
 

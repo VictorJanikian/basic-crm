@@ -39,3 +39,23 @@ export function formatWallClock(dateTime: string) {
 export function toDateTimeInput(dateTime: string | null) {
   return dateTime?.slice(0, 16) ?? ''
 }
+
+const timeFormat = new Intl.DateTimeFormat('pt-BR', { timeStyle: 'short' })
+const longDayFormat = new Intl.DateTimeFormat('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })
+const longDayWithYearFormat = new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' })
+
+export function formatTime(dateTime: string) {
+  return timeFormat.format(new Date(dateTime))
+}
+
+export function formatDay(dateTime: string, now = new Date()) {
+  const date = new Date(dateTime)
+  const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1)
+  if (isSameDay(date, now)) return 'Hoje'
+  if (isSameDay(date, yesterday)) return 'Ontem'
+  return (date.getFullYear() === now.getFullYear() ? longDayFormat : longDayWithYearFormat).format(date)
+}
+
+export function isSameDay(a: Date, b: Date) {
+  return a.toDateString() === b.toDateString()
+}

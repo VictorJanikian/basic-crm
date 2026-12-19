@@ -172,7 +172,8 @@ type BubbleActionsProps = {
 
 function BubbleActions({ canJoin, onEdit, onJoin, onInsert, onRemove }: BubbleActionsProps) {
   return (
-    <DropdownMenu>
+    // Um menu modal prende o foco enquanto fecha e o tiraria do campo de edição recém-aberto.
+    <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
         <Button
           type="button"
