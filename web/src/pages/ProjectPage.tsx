@@ -8,6 +8,8 @@ import { ContactFormDialog } from '@/features/contacts/ContactFormDialog'
 import { ContactsTable } from '@/features/contacts/ContactsTable'
 import { useContacts, useMoveContactStage } from '@/features/contacts/queries'
 import type { Contact } from '@/features/contacts/types'
+import { ContactInteractionsDialog } from '@/features/interactions/ContactInteractionsDialog'
+import { MoveStageDialog, type StageMove } from '@/features/interactions/MoveStageDialog'
 import { useProject } from '@/features/projects/queries'
 import { useProjectIdParam } from '@/features/projects/useProjectIdParam'
 import { splitStages } from '@/features/stages/pipeline'
@@ -27,6 +29,8 @@ export function ProjectPage() {
   const deferredSearch = useDeferredValue(search)
   const [stageFilter, setStageFilter] = useState<number | null>(null)
   const [dialog, setDialog] = useState<ContactDialogState>({ open: false })
+  const [stageMove, setStageMove] = useState<StageMove | null>(null)
+  const [interactionsOf, setInteractionsOf] = useState<Contact | null>(null)
 
   if (isLoading) return <PageSkeleton />
   if (isError || !project) return <NotFoundState />
@@ -35,6 +39,15 @@ export function ProjectPage() {
   const customFields = [...project.customFields].sort((a, b) => a.order - b.order)
   const visibleContacts = filterContacts(contacts, deferredSearch, stageFilter)
   const contactsByStage = countByStage(contacts)
+
+  function handleMove(contact: Contact, to: Stage) {
+    if (contact.stageId === to.id) return
+    if (to.promptInteraction) {
+      setStageMove({ contact, from: project?.stages.find((stage) => stage.id === contact.stageId), to })
+    } else {
+      moveContact.mutate({ contactId: contact.id, stageId: to.id })
+    }
+  }
 
   return (
     <div className="mx-auto max-w-[1400px] px-10 py-10">
@@ -126,10 +139,13 @@ export function ProjectPage() {
           stages={project.stages}
           customFields={customFields}
           onOpenContact={(contact) => setDialog({ open: true, contact })}
-          onMoveContact={(contact, stage) => moveContact.mutate({ contactId: contact.id, stageId: stage.id })}
+          onOpenInteractions={setInteractionsOf}
+          onMoveContact={handleMove}
         />
       )}
 
+      <MoveStageDialog projectId={project.id} move={stageMove} onClose={() => setStageMove(null)} />
+      <ContactInteractionsDialog projectId={project.id} contact={interactionsOf} onClose={() => setInteractionsOf(null)} />
       <ContactFormDialog
         projectId={project.id}
         stages={project.stages}

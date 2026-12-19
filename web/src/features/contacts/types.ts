@@ -15,6 +15,7 @@ export type Contact = {
   createdAt: string
   updatedAt: string
   stageChangedAt: string
+  interactionCount: number
 }
 
 export type ContactInput = {

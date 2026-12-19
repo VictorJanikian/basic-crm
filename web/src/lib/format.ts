@@ -28,3 +28,14 @@ export function displayHost(url: string) {
     return url
   }
 }
+
+const wallClockFormat = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
+
+/** Horários de conversa vêm sem fuso e são exibidos exatamente como foram colados. */
+export function formatWallClock(dateTime: string) {
+  return wallClockFormat.format(new Date(dateTime)).replace(',', '')
+}
+
+export function toDateTimeInput(dateTime: string | null) {
+  return dateTime?.slice(0, 16) ?? ''
+}

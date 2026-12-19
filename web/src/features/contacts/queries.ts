@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api'
 import { projectKeys } from '@/features/projects/queries'
+import { interactionKeys } from '@/features/interactions/keys'
+import type { InteractionInput } from '@/features/interactions/types'
 import type { Contact, ContactInput, CreateContactInput } from './types'
 
 export const contactKeys = {
@@ -53,8 +55,8 @@ export function useMoveContactStage(projectId: number) {
   const listKey = contactKeys.list(projectId)
 
   return useMutation({
-    mutationFn: ({ contactId, stageId }: { contactId: number; stageId: number }) =>
-      api.put<Contact>(`/projects/${projectId}/contacts/${contactId}/stage`, { stageId }),
+    mutationFn: ({ contactId, stageId, interaction }: { contactId: number; stageId: number; interaction?: InteractionInput }) =>
+      api.put<Contact>(`/projects/${projectId}/contacts/${contactId}/stage`, { stageId, interaction }),
     onMutate: async ({ contactId, stageId }) => {
       await queryClient.cancelQueries({ queryKey: listKey })
       const previous = queryClient.getQueryData<Contact[]>(listKey)
@@ -68,10 +70,11 @@ export function useMoveContactStage(projectId: number) {
     onError: (_error, _variables, context) => {
       if (context?.previous) queryClient.setQueryData(listKey, context.previous)
     },
-    onSettled: () =>
+    onSettled: (_data, _error, { contactId }) =>
       Promise.all([
         queryClient.invalidateQueries({ queryKey: listKey }),
         queryClient.invalidateQueries({ queryKey: projectKeys.detail(projectId) }),
+        queryClient.invalidateQueries({ queryKey: interactionKeys.list(contactId) }),
       ]),
   })
 }

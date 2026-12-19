@@ -1,16 +1,18 @@
 import { useState } from 'react'
 import { NavLink } from 'react-router'
-import { ArchiveIcon, ChevronRightIcon, PlusIcon } from 'lucide-react'
+import { ArchiveIcon, ChevronRightIcon, PlusIcon, UserRoundIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { CreateProjectDialog } from '@/features/projects/CreateProjectDialog'
 import { useProjects } from '@/features/projects/queries'
+import { MyNamesDialog } from '@/features/settings/MyNamesDialog'
 import type { ProjectSummary } from '@/features/projects/types'
 import { cn } from '@/lib/utils'
 
 export function AppSidebar() {
   const { data: projects, isLoading } = useProjects()
   const [creating, setCreating] = useState(false)
+  const [editingMyNames, setEditingMyNames] = useState(false)
   const [showArchived, setShowArchived] = useState(false)
 
   const activeProjects = projects?.filter((project) => !project.isArchived) ?? []
@@ -74,6 +76,13 @@ export function AppSidebar() {
         )}
       </nav>
 
+      <div className="border-t border-neutral-100 p-3">
+        <Button variant="ghost" size="sm" className="w-full justify-start text-neutral-500" onClick={() => setEditingMyNames(true)}>
+          <UserRoundIcon /> Meu nome nas conversas
+        </Button>
+      </div>
+
+      <MyNamesDialog open={editingMyNames} onOpenChange={setEditingMyNames} />
       <CreateProjectDialog open={creating} onOpenChange={setCreating} />
     </aside>
   )

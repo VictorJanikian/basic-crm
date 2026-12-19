@@ -178,19 +178,22 @@ Cada fase termina com algo **utilizável e testável**.
   - clique na coluna de status → avança; clique numa bolinha → vai para ela;
   - modal com "Etapa A → Etapa B", área de colagem (Ctrl+V), canal detectado, prévia em balões;
   - atribuição manual: clique alterna Eu/Contato, Shift+clique em bloco, ← / → atribuem e avançam, juntar balões;
-  - "Pular", "Salvar como texto" e "Salvar".
+  - "Só mudar o status", "Salvar só o texto" e "Salvar e mudar status"; fechar o modal não muda nada.
+- **Conversas editáveis depois de salvas:** o mesmo editor de balões reabre a interação para corrigir texto, lado e horário, e para inserir, juntar, dividir ou remover balões. O texto original colado é mantido.
+- Horário sozinho numa linha do Instagram: sem nada abaixo vira mensagem; nos demais casos, o editor oferece "era uma mensagem" na marcação de horário.
+- Acesso às interações pela tabela de contatos (lista simples, com inclusão avulsa e exclusão); a Fase 6 evolui essa tela.
+- "Meu nome nas conversas" na barra lateral.
 
 **Pronto quando:** colo uma conversa do WhatsApp e do Instagram ao avançar um contato e ela é salva corretamente.
 
 ### Fase 6 — Tela de interações
 - Timeline por contato em estilo chat (Eu à direita, Contato à esquerda), divisórias de data, marcação das mudanças de etapa.
-- Inclusão de interação avulsa (sem mudar status).
+- Edição e inclusão avulsa já existem desde a Fase 5; aqui passam a fazer parte da timeline.
 - Visão geral por projeto: interações recentes.
 
 **Pronto quando:** consigo navegar pelo histórico de qualquer contato de forma agradável.
 
 ### Fase 7 — Configurações
-- Meus nomes (identificação do "Eu").
 - Perfis do parser: visualizar, ativar/desativar, editar padrões e testar com um texto de exemplo.
 - Campos personalizados por projeto (se não tiver ficado completo na Fase 3).
 
