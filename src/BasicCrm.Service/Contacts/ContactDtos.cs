@@ -1,5 +1,6 @@
 using System.Text.Json;
 using BasicCrm.Entities;
+using BasicCrm.Service.Interactions;
 
 namespace BasicCrm.Service.Contacts;
 
@@ -17,12 +18,13 @@ public record ContactDto(
     IReadOnlyDictionary<string, JsonElement> CustomFields,
     DateTime CreatedAt,
     DateTime UpdatedAt,
-    DateTime StageChangedAt)
+    DateTime StageChangedAt,
+    int InteractionCount)
 {
-    public static ContactDto From(Contact contact) => new(
+    public static ContactDto From(Contact contact, int interactionCount) => new(
         contact.Id, contact.ProjectId, contact.StageId, contact.Name, contact.Company, contact.Phone,
         contact.Email, contact.Instagram, contact.Source, contact.Notes, contact.CustomFields,
-        contact.CreatedAt, contact.UpdatedAt, contact.StageChangedAt);
+        contact.CreatedAt, contact.UpdatedAt, contact.StageChangedAt, interactionCount);
 }
 
 public record ContactInput(
@@ -49,4 +51,4 @@ public record CreateContactRequest(
     public ContactInput ToInput() => new(Name, Company, Phone, Email, Instagram, Source, Notes, CustomFields);
 }
 
-public record MoveContactStageRequest(int StageId);
+public record MoveContactStageRequest(int StageId, CreateInteractionRequest? Interaction = null);

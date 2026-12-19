@@ -4,6 +4,7 @@ using BasicCrm.Entities;
 using BasicCrm.Service.Abstractions;
 using BasicCrm.Service.Common;
 using BasicCrm.Service.CustomFields;
+using BasicCrm.Service.Interactions;
 using Microsoft.EntityFrameworkCore;
 
 namespace BasicCrm.Service.Contacts;
@@ -18,11 +19,16 @@ public partial class ContactService(ICrmDbContext db, IClock clock)
             .OrderByDescending(c => c.CreatedAt)
             .ThenByDescending(c => c.Id)
             .ToListAsync(cancellationToken);
-        return contacts.Select(ContactDto.From).ToList();
+        var interactionCounts = await db.Interactions
+            .Where(i => i.Contact!.ProjectId == projectId)
+            .GroupBy(i => i.ContactId)
+            .Select(group => new { ContactId = group.Key, Count = group.Count() })
+            .ToDictionaryAsync(group => group.ContactId, group => group.Count, cancellationToken);
+        return contacts.Select(c => ContactDto.From(c, interactionCounts.GetValueOrDefault(c.Id))).ToList();
     }
 
     public async Task<ContactDto> GetAsync(int projectId, int contactId, CancellationToken cancellationToken = default) =>
-        ContactDto.From(await FindAsync(projectId, contactId, cancellationToken));
+        await ToDtoAsync(await FindAsync(projectId, contactId, cancellationToken), cancellationToken);
 
     public async Task<ContactDto> CreateAsync(int projectId, CreateContactRequest request, CancellationToken cancellationToken = default)
     {
@@ -48,7 +54,7 @@ public partial class ContactService(ICrmDbContext db, IClock clock)
         db.Contacts.Add(contact);
         await db.SaveChangesAsync(cancellationToken);
 
-        return ContactDto.From(contact);
+        return await ToDtoAsync(contact, cancellationToken);
     }
 
     public async Task<ContactDto> UpdateAsync(int projectId, int contactId, ContactInput input, CancellationToken cancellationToken = default)
@@ -58,7 +64,7 @@ public partial class ContactService(ICrmDbContext db, IClock clock)
         contact.UpdatedAt = clock.UtcNow;
 
         await db.SaveChangesAsync(cancellationToken);
-        return ContactDto.From(contact);
+        return await ToDtoAsync(contact, cancellationToken);
     }
 
     public async Task DeleteAsync(int projectId, int contactId, CancellationToken cancellationToken = default)
@@ -71,30 +77,17 @@ public partial class ContactService(ICrmDbContext db, IClock clock)
     public async Task<ContactDto> MoveToStageAsync(int projectId, int contactId, MoveContactStageRequest request, CancellationToken cancellationToken = default)
     {
         var contact = await FindAsync(projectId, contactId, cancellationToken);
-        if (contact.StageId == request.StageId)
-            return ContactDto.From(contact);
+        var interaction = request.Interaction is null
+            ? null
+            : InteractionContent.Create(contact.Id, request.Interaction, clock.UtcNow, clock.LocalNow);
 
-        var stages = await LoadStagesAsync(projectId, cancellationToken);
-        var target = stages.SingleOrDefault(s => s.Id == request.StageId)
-            ?? throw new BusinessRuleException("A etapa informada não pertence a este projeto.");
-        var current = stages.Single(s => s.Id == contact.StageId);
-
-        var now = clock.UtcNow;
-        db.StageTransitions.Add(new StageTransition
-        {
-            ContactId = contact.Id,
-            FromStageId = current.Id,
-            FromStageName = current.Name,
-            ToStageId = target.Id,
-            ToStageName = target.Name,
-            At = now,
-        });
-        contact.StageId = target.Id;
-        contact.StageChangedAt = now;
-        contact.UpdatedAt = now;
+        if (interaction is not null)
+            db.Interactions.Add(interaction);
+        if (contact.StageId != request.StageId)
+            await ChangeStageAsync(contact, request.StageId, interaction, cancellationToken);
 
         await db.SaveChangesAsync(cancellationToken);
-        return ContactDto.From(contact);
+        return await ToDtoAsync(contact, cancellationToken);
     }
 
     public async Task<ContactDto> AdvanceAsync(int projectId, int contactId, CancellationToken cancellationToken = default)
@@ -123,6 +116,32 @@ public partial class ContactService(ICrmDbContext db, IClock clock)
             .FirstOrDefault();
     }
 
+    private async Task ChangeStageAsync(Contact contact, int stageId, Interaction? interaction, CancellationToken cancellationToken)
+    {
+        var stages = await LoadStagesAsync(contact.ProjectId, cancellationToken);
+        var target = stages.SingleOrDefault(s => s.Id == stageId)
+            ?? throw new BusinessRuleException("A etapa informada não pertence a este projeto.");
+        var current = stages.Single(s => s.Id == contact.StageId);
+
+        var now = clock.UtcNow;
+        db.StageTransitions.Add(new StageTransition
+        {
+            ContactId = contact.Id,
+            FromStageId = current.Id,
+            FromStageName = current.Name,
+            ToStageId = target.Id,
+            ToStageName = target.Name,
+            At = now,
+            Interaction = interaction,
+        });
+        contact.StageId = target.Id;
+        contact.StageChangedAt = now;
+        contact.UpdatedAt = now;
+    }
+
+    private async Task<ContactDto> ToDtoAsync(Contact contact, CancellationToken cancellationToken) =>
+        ContactDto.From(contact, await db.Interactions.CountAsync(i => i.ContactId == contact.Id, cancellationToken));
+
     private async Task ApplyInputAsync(Contact contact, ContactInput input, CancellationToken cancellationToken)
     {
         var definitions = await db.CustomFieldDefinitions
@@ -131,12 +150,12 @@ public partial class ContactService(ICrmDbContext db, IClock clock)
             .ToListAsync(cancellationToken);
 
         contact.Name = RequiredText.Normalize(input.Name, "Nome", 160);
-        contact.Company = OptionalText(input.Company, "Empresa", 160);
-        contact.Phone = OptionalText(input.Phone, "Telefone", 40);
+        contact.Company = OptionalText.Normalize(input.Company, "Empresa", 160);
+        contact.Phone = OptionalText.Normalize(input.Phone, "Telefone", 40);
         contact.Email = NormalizeEmail(input.Email);
         contact.Instagram = NormalizeInstagram(input.Instagram);
-        contact.Source = OptionalText(input.Source, "Origem", 120);
-        contact.Notes = OptionalText(input.Notes, "Observações", 4000);
+        contact.Source = OptionalText.Normalize(input.Source, "Origem", 120);
+        contact.Notes = OptionalText.Normalize(input.Notes, "Observações", 4000);
         contact.CustomFields = CustomFieldValues.Normalize(input.CustomFields, definitions);
     }
 
@@ -153,19 +172,9 @@ public partial class ContactService(ICrmDbContext db, IClock clock)
     private Task<List<PipelineStage>> LoadStagesAsync(int projectId, CancellationToken cancellationToken) =>
         db.PipelineStages.Where(s => s.ProjectId == projectId).OrderBy(s => s.Order).ToListAsync(cancellationToken);
 
-    private static string? OptionalText(string? value, string fieldLabel, int maxLength)
-    {
-        var trimmed = value?.Trim();
-        if (string.IsNullOrEmpty(trimmed))
-            return null;
-        if (trimmed.Length > maxLength)
-            throw new BusinessRuleException($"{fieldLabel} deve ter no máximo {maxLength} caracteres.");
-        return trimmed;
-    }
-
     private static string? NormalizeEmail(string? value)
     {
-        var email = OptionalText(value, "E-mail", 200);
+        var email = OptionalText.Normalize(value, "E-mail", 200);
         if (email is null)
             return null;
         if (!MailAddress.TryCreate(email, out var address) || address.Address != email || !address.Host.Contains('.'))
@@ -175,7 +184,7 @@ public partial class ContactService(ICrmDbContext db, IClock clock)
 
     private static string? NormalizeInstagram(string? value)
     {
-        var handle = OptionalText(value, "Instagram", 100);
+        var handle = OptionalText.Normalize(value, "Instagram", 100);
         if (handle is null)
             return null;
 

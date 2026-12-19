@@ -35,6 +35,8 @@ api.MapProjectEndpoints();
 api.MapStageEndpoints();
 api.MapCustomFieldEndpoints();
 api.MapContactEndpoints();
+api.MapInteractionEndpoints();
+api.MapSettingsEndpoints();
 api.MapFallback(() => Results.NotFound());
 
 app.MapFallbackToFile("index.html");

@@ -165,6 +165,16 @@ public class ConversationParserTests
     }
 
     [Fact]
+    public void A_bare_time_with_nothing_below_it_is_an_answer_and_not_a_time_line()
+    {
+        var conversation = Parse("Hoje 09:00\nQue horas?\n14:00\nHoje 10:00\nConfirmado?\n15:30");
+
+        Assert.Equal(["Que horas?", "14:00", "Confirmado?", "15:30"], conversation.Messages.Select(m => m.Text));
+        Assert.Equal(new DateTime(2026, 12, 13, 9, 0, 0), conversation.Messages[1].SentAt);
+        Assert.Equal(new DateTime(2026, 12, 13, 10, 0, 0), conversation.Messages[3].SentAt);
+    }
+
+    [Fact]
     public void Unknown_text_falls_back_to_one_unassigned_bubble_per_line()
     {
         var conversation = Parse("Oi, tudo bem?\n\nTudo ótimo 👩‍💻\r\nBora!", "Victor");

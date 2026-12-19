@@ -19,23 +19,43 @@ internal static class InstagramWebFormat
         var messages = new List<RawMessage>();
         var timeLines = 0;
         DateTime? currentTime = null;
+        LooseTime? looseTime = null;
 
         foreach (var line in lines.Select(line => line.Trim()).Where(line => line.Length > 0))
         {
             var match = timeLinePattern.Match(line);
             if (match.Success && ResolveTimeLine(match, dateFormats, now) is { } resolved)
             {
+                KeepLooseTimeAsMessage();
+                looseTime = IsTimeOnly(match) ? new LooseTime(line, currentTime) : null;
                 currentTime = resolved;
                 timeLines++;
             }
             else
             {
                 messages.Add(new RawMessage(null, currentTime, line));
+                looseTime = null;
             }
         }
 
+        KeepLooseTimeAsMessage();
         return new FormatReading(messages, timeLines);
+
+        // Um horário sem nada abaixo não marca mensagem nenhuma: é alguém respondendo, por exemplo, "14:00".
+        void KeepLooseTimeAsMessage()
+        {
+            if (looseTime is null) return;
+            messages.Add(new RawMessage(null, looseTime.TimeBefore, looseTime.Line));
+            timeLines--;
+            looseTime = null;
+        }
     }
+
+    private sealed record LooseTime(string Line, DateTime? TimeBefore);
+
+    private static bool IsTimeOnly(Match match) =>
+        !match.Groups["date"].Success && !match.Groups["day"].Success &&
+        !match.Groups["weekday"].Success && !match.Groups["relative"].Success;
 
     private static DateTime? ResolveTimeLine(Match match, string[] dateFormats, DateTime now)
     {

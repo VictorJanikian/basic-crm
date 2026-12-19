@@ -3,6 +3,7 @@ using BasicCrm.Entities;
 using BasicCrm.Service.Common;
 using BasicCrm.Service.Contacts;
 using BasicCrm.Service.CustomFields;
+using BasicCrm.Service.Interactions;
 using BasicCrm.Service.Projects;
 using BasicCrm.Service.Stages;
 using BasicCrm.Service.Tests.Support;
@@ -26,6 +27,39 @@ public sealed class ContactServiceTests : IDisposable
 
     private static Dictionary<string, JsonElement> Fields(params (string Key, object? Value)[] values) =>
         values.ToDictionary(v => v.Key, v => JsonSerializer.SerializeToElement(v.Value));
+
+    [Fact]
+    public async Task Moving_with_an_interaction_links_it_to_the_transition()
+    {
+        var project = await CreateProjectAsync();
+        var contact = await CreateService().CreateAsync(project.Id, new CreateContactRequest("Ana"));
+        var interaction = new CreateInteractionRequest(InteractionChannel.WhatsApp, Messages: [new(MessageSender.Me, null, "Oi")]);
+
+        var moved = await CreateService().MoveToStageAsync(
+            project.Id, contact.Id, new MoveContactStageRequest(StageId(project, "Prospectado"), interaction));
+
+        Assert.Equal(1, moved.InteractionCount);
+        Assert.Equal(1, Assert.Single(await CreateService().ListAsync(project.Id)).InteractionCount);
+        await using var db = _database.CreateDbContext();
+        var transition = await db.StageTransitions.Include(t => t.Interaction).OrderBy(t => t.Id).LastAsync();
+        Assert.Equal("Prospectado", transition.ToStageName);
+        Assert.Equal(contact.Id, transition.Interaction!.ContactId);
+    }
+
+    [Fact]
+    public async Task An_invalid_interaction_does_not_move_the_contact()
+    {
+        var project = await CreateProjectAsync();
+        var contact = await CreateService().CreateAsync(project.Id, new CreateContactRequest("Ana"));
+        var unassigned = new CreateInteractionRequest(InteractionChannel.Instagram, Messages: [new(null, null, "Oi")]);
+
+        await Assert.ThrowsAsync<BusinessRuleException>(() => CreateService().MoveToStageAsync(
+            project.Id, contact.Id, new MoveContactStageRequest(StageId(project, "Prospectado"), unassigned)));
+
+        var unchanged = await CreateService().GetAsync(project.Id, contact.Id);
+        Assert.Equal(contact.StageId, unchanged.StageId);
+        Assert.Equal(0, unchanged.InteractionCount);
+    }
 
     [Fact]
     public async Task Contacts_are_listed_from_the_most_recently_added()
