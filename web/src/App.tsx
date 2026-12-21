@@ -5,12 +5,14 @@ import { HomePage } from '@/pages/HomePage'
 import { ProjectPage } from '@/pages/ProjectPage'
 import { ProjectSettingsPage } from '@/pages/ProjectSettingsPage'
 import { RecentInteractionsPage } from '@/pages/RecentInteractionsPage'
+import { SettingsPage } from '@/pages/SettingsPage'
 
 export default function App() {
   return (
     <Routes>
       <Route element={<AppLayout />}>
         <Route index element={<HomePage />} />
+        <Route path="settings" element={<SettingsPage />} />
         <Route path="projects/:projectId" element={<ProjectPage />} />
         <Route path="projects/:projectId/settings" element={<ProjectSettingsPage />} />
         <Route path="projects/:projectId/interactions" element={<RecentInteractionsPage />} />

@@ -195,8 +195,13 @@ Cada fase termina com algo **utilizável e testável**.
 **Pronto quando:** consigo navegar pelo histórico de qualquer contato de forma agradável.
 
 ### Fase 7 — Configurações
-- Perfis do parser: visualizar, ativar/desativar, editar padrões e testar com um texto de exemplo.
-- Campos personalizados por projeto (se não tiver ficado completo na Fase 3).
+- Página geral `/settings` (link "Configurações" no rodapé da barra lateral), com "Meu nome nas conversas" e os formatos de conversa.
+- Perfis do parser: ativar/desativar, mudar a ordem (desempate), editar, criar novos e excluir os criados pelo usuário.
+- Validação ao salvar: regex válida, grupos obrigatórios do tipo (WhatsApp: `date`, `time`, `sender`, `text`; Instagram Web: `time`) e formatos de data que funcionam.
+- Teste de um formato em rascunho com texto de exemplo, e teste geral que mostra qual formato venceu.
+- Formatos padrão têm uma chave (`DefaultKey`) para "Restaurar padrão"; não podem ser excluídos, só desativados.
+- Um padrão que estoura o tempo limite é ignorado na leitura, com aviso, em vez de travar a prévia.
+- Campos personalizados por projeto já ficaram completos na Fase 3.
 
 **Pronto quando:** consigo ajustar o reconhecimento de formatos sem recompilar.
 

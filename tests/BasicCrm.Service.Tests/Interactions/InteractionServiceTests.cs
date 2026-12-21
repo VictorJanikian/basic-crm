@@ -32,7 +32,7 @@ public sealed class InteractionServiceTests : IDisposable
     [Fact]
     public async Task Preview_uses_the_saved_names_and_profiles_without_persisting()
     {
-        await new ParserProfileService(_database.CreateDbContext()).EnsureDefaultsAsync();
+        await new ParserProfileService(_database.CreateDbContext(), new SettingsService(_database.CreateDbContext()), new FixedClock()).EnsureDefaultsAsync();
         await new SettingsService(_database.CreateDbContext()).UpdateMyNamesAsync(new MyNamesDto(["Victor"]));
 
         var preview = await CreateService().PreviewAsync(new("[18:15, 13/12/2026] Victor: Oi\n[18:16, 13/12/2026] Tha Vida: Olá"));

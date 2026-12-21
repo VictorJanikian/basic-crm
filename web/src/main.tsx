@@ -18,7 +18,9 @@ const queryClient = new QueryClient({
     },
   },
   mutationCache: new MutationCache({
-    onError: (error) => toast.error(error.message),
+    onError: (error, _variables, _context, mutation) => {
+      if (!mutation.meta?.inlineError) toast.error(error.message)
+    },
   }),
 })
 

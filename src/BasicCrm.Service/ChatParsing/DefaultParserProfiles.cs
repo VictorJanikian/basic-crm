@@ -15,10 +15,14 @@ public static class DefaultParserProfiles
         @"^(?:(?:(?<relative>hoje|ontem)|(?<weekday>dom|seg|ter|qua|qui|sex|s[áa]b)\.?|" + Date +
         @"|(?<day>\d{1,2})\sde\s(?<month>\p{L}{3,})\.?(?:\s(?:de\s)?(?<year>\d{4}))?)(?:,|\sàs)?\s)?" + Time + "$";
 
+    public static ParserProfile? Find(string? defaultKey) =>
+        defaultKey is null ? null : Create().SingleOrDefault(profile => profile.DefaultKey == defaultKey);
+
     public static List<ParserProfile> Create() =>
     [
         new()
         {
+            DefaultKey = "whatsapp-web",
             Name = "WhatsApp Web",
             Format = ConversationFormat.WhatsApp,
             Pattern = $@"^\[{Time},?\s{Date}\]\s{SenderAndText}",
@@ -27,6 +31,7 @@ public static class DefaultParserProfiles
         },
         new()
         {
+            DefaultKey = "whatsapp-iphone",
             Name = "WhatsApp exportado (iPhone)",
             Format = ConversationFormat.WhatsApp,
             Pattern = $@"^\[{Date},?\s{Time}\]\s{SenderAndText}",
@@ -35,6 +40,7 @@ public static class DefaultParserProfiles
         },
         new()
         {
+            DefaultKey = "whatsapp-android",
             Name = "WhatsApp exportado (Android)",
             Format = ConversationFormat.WhatsApp,
             Pattern = $@"^{Date},?\s{Time}\s-\s{SenderAndText}",
@@ -43,6 +49,7 @@ public static class DefaultParserProfiles
         },
         new()
         {
+            DefaultKey = "instagram-web",
             Name = "Instagram Web",
             Format = ConversationFormat.InstagramWeb,
             Pattern = InstagramTimeLine,

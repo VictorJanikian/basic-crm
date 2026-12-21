@@ -17,6 +17,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ColorSwatches } from '@/components/ColorPicker'
+import { SettingsSection } from '@/components/SettingsSection'
 import { StatusDots } from '@/components/StatusDots'
 import { useDeleteProject, useProject, useSetProjectArchived, useUpdateProject } from '@/features/projects/queries'
 import type { ProjectDetail } from '@/features/projects/types'
@@ -54,11 +55,11 @@ export function ProjectSettingsPage() {
       <h1 className="mt-3 text-2xl font-semibold tracking-tight">Configurações do projeto</h1>
 
       <div className="mt-8 grid gap-6">
-        <Section title="Geral">
+        <SettingsSection title="Geral">
           <GeneralForm key={`${project.name}-${project.color}`} project={project} />
-        </Section>
+        </SettingsSection>
 
-        <Section
+        <SettingsSection
           title="Funil"
           aside={
             <div className="flex items-center gap-3 rounded-lg bg-neutral-50 px-3 py-2">
@@ -68,35 +69,18 @@ export function ProjectSettingsPage() {
           }
         >
           <StageEditor projectId={project.id} stages={project.stages} />
-        </Section>
+        </SettingsSection>
 
-        <Section
+        <SettingsSection
           title="Campos personalizados"
           description="Informações extras dos contatos deste projeto. Aparecem como colunas na tabela e no formulário."
         >
           <CustomFieldsEditor projectId={project.id} fields={project.customFields} />
-        </Section>
+        </SettingsSection>
 
         <DangerZone project={project} />
       </div>
     </div>
-  )
-}
-
-type SectionProps = { title: string; description?: string; aside?: ReactNode; children: ReactNode }
-
-function Section({ title, description, aside, children }: SectionProps) {
-  return (
-    <section className="rounded-2xl border border-neutral-200 p-6">
-      <div className="mb-5 flex items-center justify-between gap-4">
-        <div>
-          <h2 className="text-base font-semibold tracking-tight">{title}</h2>
-          {description && <p className="mt-0.5 text-sm text-neutral-500">{description}</p>}
-        </div>
-        {aside}
-      </div>
-      {children}
-    </section>
   )
 }
 

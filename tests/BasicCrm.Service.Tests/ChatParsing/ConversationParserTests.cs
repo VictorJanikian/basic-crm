@@ -247,4 +247,16 @@ public class ConversationParserTests
 
         Assert.Equal("Meu WhatsApp", conversation.ProfileName);
     }
+
+    [Fact]
+    public void A_profile_whose_pattern_takes_too_long_is_skipped_with_a_warning()
+    {
+        var slow = new ParserProfile { Name = "Lento", Format = ConversationFormat.InstagramWeb, Pattern = @"^(?<time>(a+)+)$", Priority = 0 };
+        var profiles = DefaultParserProfiles.Create().Append(slow);
+
+        var parsed = ConversationParser.Parse(WhatsAppSample + "\n" + new string('a', 40) + "!", profiles, ["Victor"], SundayNoon);
+
+        Assert.Equal("WhatsApp Web", parsed.ProfileName);
+        Assert.Contains(parsed.Warnings, warning => warning.Contains("“Lento”"));
+    }
 }

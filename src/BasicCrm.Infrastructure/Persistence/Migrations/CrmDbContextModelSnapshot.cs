@@ -199,6 +199,10 @@ namespace BasicCrm.Infrastructure.Persistence.Migrations
                         .HasMaxLength(60)
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("DefaultKey")
+                        .HasMaxLength(40)
+                        .HasColumnType("TEXT");
+
                     b.Property<bool>("Enabled")
                         .HasColumnType("INTEGER");
 
@@ -220,6 +224,9 @@ namespace BasicCrm.Infrastructure.Persistence.Migrations
                         .HasColumnType("INTEGER");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("DefaultKey")
+                        .IsUnique();
 
                     b.ToTable("ParserProfiles");
                 });

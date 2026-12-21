@@ -35,6 +35,7 @@ export type InteractionInput = {
 
 export type ConversationPreview = {
   format: 'WhatsApp' | 'InstagramWeb' | 'Generic'
+  profileName: string | null
   suggestedChannel: InteractionChannel | null
   messages: { sender: MessageSender | null; senderName: string | null; sentAt: string | null; text: string }[]
   senderNames: string[]

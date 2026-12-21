@@ -11,5 +11,7 @@ public class ParserProfileConfiguration : IEntityTypeConfiguration<ParserProfile
         builder.Property(profile => profile.Name).HasMaxLength(120);
         builder.Property(profile => profile.Format).HasMaxLength(20);
         builder.Property(profile => profile.DateFormat).HasMaxLength(60);
+        builder.Property(profile => profile.DefaultKey).HasMaxLength(40);
+        builder.HasIndex(profile => profile.DefaultKey).IsUnique();
     }
 }

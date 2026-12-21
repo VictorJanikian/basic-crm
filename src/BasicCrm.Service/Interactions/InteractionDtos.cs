@@ -41,6 +41,7 @@ public record PreviewConversationRequest(string Text);
 
 public record ConversationPreviewDto(
     ConversationFormat Format,
+    string? ProfileName,
     InteractionChannel? SuggestedChannel,
     IReadOnlyList<ParsedMessage> Messages,
     IReadOnlyList<string> SenderNames,

@@ -20,7 +20,7 @@ public class InteractionService(ICrmDbContext db, SettingsService settings, IClo
 
         var conversation = ConversationParser.Parse(text, profiles, myNames.Names, clock.LocalNow);
         return new ConversationPreviewDto(
-            conversation.Format, SuggestChannel(conversation.Format), conversation.Messages, conversation.SenderNames, conversation.Warnings);
+            conversation.Format, conversation.ProfileName, SuggestChannel(conversation.Format), conversation.Messages, conversation.SenderNames, conversation.Warnings);
     }
 
     public async Task<IReadOnlyList<InteractionDto>> ListAsync(int projectId, int contactId, CancellationToken cancellationToken = default)
