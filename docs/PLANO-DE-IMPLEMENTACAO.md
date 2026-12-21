@@ -205,15 +205,14 @@ Cada fase termina com algo **utilizável e testável**.
 
 **Pronto quando:** consigo ajustar o reconhecimento de formatos sem recompilar.
 
-### Fase 8 — Backup no Google Drive
-- Snapshot consistente com `VACUUM INTO` + compactação `.zip`.
-- `GoogleDriveBackupStorage` com OAuth de aplicativo desktop, escopo `drive.file`, token salvo localmente.
-- Backup manual ("Fazer backup agora"), agendado (`BackgroundService`) e retenção dos últimos N.
-- Restauração a partir da lista de backups.
+### Fase 8 — Backup (local e Google Drive)
+- Snapshot consistente com `VACUUM INTO` + `.zip` (com `crm.db` e um `backup.json` de identificação).
+- Destinos: pasta local `backups\` (sempre) e Google Drive (quando conectado), pasta "Basic CRM - Backups" achada por `appProperties`.
+- Google: credencial OAuth "App para computador" enviada pela tela, escopo `drive.file`, PKCE + `state`, redirecionamento de volta para o próprio sistema; token salvo em `google\`, fora do banco.
+- Backup manual, automático (`BackupScheduler`, checagem a cada 10 min; padrão diário, guardando os últimos 15 por local; após falha total tenta de novo em 1 h) e retenção.
+- Restauração pela lista: valida o arquivo (integridade, é do CRM, não é de versão mais nova), guarda antes uma cópia local dos dados atuais, restaura com a API de backup do SQLite e aplica as migrações pendentes. O registro do último backup é preservado.
 
-**Pré-requisito do usuário:** criar credencial OAuth (tipo "App para computador") no Google Cloud Console — com passo a passo na hora.
-
-**Pronto quando:** o backup aparece no Drive e consigo restaurá-lo.
+**Pré-requisito do usuário:** criar a credencial OAuth no Google Cloud Console (passo a passo na própria tela).
 
 ### Fase 9 — API externa e servidor MCP
 - API key gerada nas configurações; exigida para chamadas que não venham do próprio front.
@@ -244,4 +243,4 @@ Cada fase termina com algo **utilizável e testável**.
 ## 6. Pontos para decidir ao longo do caminho
 
 - Etapas "terminais" fora da sequência (ex.: **Perdido**), que não deveriam ser alcançadas pelo "avançar" — decidir na Fase 2.
-- Frequência padrão do backup e quantidade de versões retidas — decidir na Fase 8.
+- Frequência padrão do backup e quantidade de versões retidas — decidido na Fase 8: diário, últimos 15 por local (ajustável na tela).

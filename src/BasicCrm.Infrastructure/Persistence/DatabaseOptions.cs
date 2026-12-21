@@ -12,4 +12,7 @@ public class DatabaseOptions
         "crm.db");
 
     public string ConnectionString => $"Data Source={Path}";
+
+    /// <summary>Pasta do banco, onde também ficam os backups locais e a conexão com o Google.</summary>
+    public string DataDirectory => System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(Path))!;
 }

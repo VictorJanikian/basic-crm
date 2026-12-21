@@ -1,4 +1,5 @@
 import { SettingsSection } from '@/components/SettingsSection'
+import { BackupSection } from '@/features/backup/BackupSection'
 import { ParserProfilesSection } from '@/features/parserProfiles/ParserProfilesSection'
 import { MyNamesEditor } from '@/features/settings/MyNamesEditor'
 
@@ -20,6 +21,10 @@ export function SettingsPage() {
           description="Como o sistema reconhece as conversas coladas do WhatsApp e do Instagram."
         >
           <ParserProfilesSection />
+        </SettingsSection>
+
+        <SettingsSection title="Backup" description="Cópias de todos os dados, neste computador e, se você conectar, no Google Drive.">
+          <BackupSection />
         </SettingsSection>
       </div>
     </div>

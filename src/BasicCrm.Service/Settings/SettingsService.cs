@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using BasicCrm.Entities;
 using BasicCrm.Service.Abstractions;
 using BasicCrm.Service.Common;
@@ -12,10 +13,15 @@ public class SettingsService(ICrmDbContext db)
 {
     private const string MyNamesKey = "conversation.myNames";
 
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
+    {
+        Converters = { new JsonStringEnumConverter() },
+    };
+
     public async Task<MyNamesDto> GetMyNamesAsync(CancellationToken cancellationToken = default)
     {
-        var setting = await db.Settings.AsNoTracking().SingleOrDefaultAsync(s => s.Key == MyNamesKey, cancellationToken);
-        return new MyNamesDto(setting is null ? [] : JsonSerializer.Deserialize<List<string>>(setting.Value) ?? []);
+        var names = await GetAsync<List<string>>(MyNamesKey, cancellationToken);
+        return new MyNamesDto(names ?? []);
     }
 
     public async Task<MyNamesDto> UpdateMyNamesAsync(MyNamesDto request, CancellationToken cancellationToken = default)
@@ -24,13 +30,24 @@ public class SettingsService(ICrmDbContext db)
             .Select(name => RequiredText.Normalize(name, "Nome", 160))
             .Distinct(StringComparer.CurrentCultureIgnoreCase)
             .ToList();
-        var value = JsonSerializer.Serialize(names);
+        await SetAsync(MyNamesKey, names, cancellationToken);
+        return new MyNamesDto(names);
+    }
 
-        var setting = await db.Settings.SingleOrDefaultAsync(s => s.Key == MyNamesKey, cancellationToken);
-        if (setting is null) db.Settings.Add(new Setting { Key = MyNamesKey, Value = value });
-        else setting.Value = value;
+    public async Task<T?> GetAsync<T>(string key, CancellationToken cancellationToken = default)
+    {
+        var setting = await db.Settings.AsNoTracking().SingleOrDefaultAsync(s => s.Key == key, cancellationToken);
+        return setting is null ? default : JsonSerializer.Deserialize<T>(setting.Value, JsonOptions);
+    }
+
+    public async Task SetAsync<T>(string key, T value, CancellationToken cancellationToken = default)
+    {
+        var json = JsonSerializer.Serialize(value, JsonOptions);
+
+        var setting = await db.Settings.SingleOrDefaultAsync(s => s.Key == key, cancellationToken);
+        if (setting is null) db.Settings.Add(new Setting { Key = key, Value = json });
+        else setting.Value = json;
 
         await db.SaveChangesAsync(cancellationToken);
-        return new MyNamesDto(names);
     }
 }

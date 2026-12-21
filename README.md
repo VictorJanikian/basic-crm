@@ -29,3 +29,10 @@ dotnet run --project src/BasicCrm.Host
 ```
 
 Abra http://localhost:5080.
+
+## Dados e backup
+
+- O banco fica em `%LOCALAPPDATA%\BasicCrm\crm.db` (ou no caminho de `Database:Path`).
+- Na mesma pasta ficam `backups\` (cópias locais) e `google\` (credencial e autorização do Google Drive, que nunca entram nos backups).
+- Backups e restauração ficam em **Configurações → Backup**. O automático roda por padrão uma vez por dia e guarda os últimos 15 em cada local.
+- Para o Google Drive, crie no Google Cloud uma credencial OAuth do tipo **App para computador** (com a Google Drive API ativada), envie o JSON na tela e clique em "Conectar com o Google". O acesso é só aos arquivos que o próprio sistema cria (`drive.file`).

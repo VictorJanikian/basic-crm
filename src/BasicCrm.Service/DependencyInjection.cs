@@ -1,3 +1,4 @@
+using BasicCrm.Service.Backups;
 using BasicCrm.Service.ChatParsing;
 using BasicCrm.Service.Contacts;
 using BasicCrm.Service.CustomFields;
@@ -20,6 +21,8 @@ public static class DependencyInjection
         services.AddScoped<ParserProfileService>();
         services.AddScoped<InteractionService>();
         services.AddScoped<SettingsService>();
+        services.AddScoped<BackupService>();
+        services.AddSingleton<BackupGate>();
         return services;
     }
 }

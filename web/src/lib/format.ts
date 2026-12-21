@@ -59,3 +59,16 @@ export function formatDay(dateTime: string, now = new Date()) {
 export function isSameDay(a: Date, b: Date) {
   return a.toDateString() === b.toDateString()
 }
+
+const instantFormat = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
+
+/** Para instantes gravados em UTC pelo servidor, exibidos no fuso de quem está usando. */
+export function formatInstant(isoDateTime: string) {
+  return instantFormat.format(new Date(isoDateTime)).replace(',', '')
+}
+
+export function formatFileSize(bytes: number) {
+  if (bytes < 1024) return `${bytes} B`
+  if (bytes < 1024 * 1024) return `${formatNumber(bytes / 1024)} KB`
+  return `${formatNumber(bytes / (1024 * 1024))} MB`
+}

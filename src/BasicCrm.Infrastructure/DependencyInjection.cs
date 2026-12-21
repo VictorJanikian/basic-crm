@@ -1,5 +1,7 @@
+using BasicCrm.Infrastructure.Backups;
 using BasicCrm.Infrastructure.Persistence;
 using BasicCrm.Service.Abstractions;
+using BasicCrm.Service.Backups;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -16,6 +18,12 @@ public static class DependencyInjection
         services.AddDbContext<CrmDbContext>(options => options.UseSqlite(databaseOptions.ConnectionString));
         services.AddScoped<ICrmDbContext>(provider => provider.GetRequiredService<CrmDbContext>());
         services.AddSingleton<IClock, SystemClock>();
+
+        services.AddSingleton<IDatabaseSnapshot, SqliteDatabaseSnapshot>();
+        services.AddSingleton<GoogleDriveAccount>();
+        services.AddSingleton<IGoogleDriveAccount>(provider => provider.GetRequiredService<GoogleDriveAccount>());
+        services.AddSingleton<IBackupDestination, LocalBackupDestination>();
+        services.AddSingleton<IBackupDestination, GoogleDriveBackupDestination>();
 
         return services;
     }

@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using BasicCrm.Host.Api;
+using BasicCrm.Host.Backups;
 using BasicCrm.Host.Security;
 using BasicCrm.Infrastructure;
 using BasicCrm.Service;
@@ -9,6 +10,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddServices();
+builder.Services.AddHostedService<BackupScheduler>();
 
 builder.Services.ConfigureHttpJsonOptions(options =>
     options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
@@ -38,6 +40,7 @@ api.MapContactEndpoints();
 api.MapInteractionEndpoints();
 api.MapSettingsEndpoints();
 api.MapParserProfileEndpoints();
+api.MapBackupEndpoints();
 api.MapFallback(() => Results.NotFound());
 
 app.MapFallbackToFile("index.html");
