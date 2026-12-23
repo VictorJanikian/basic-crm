@@ -128,12 +128,18 @@ public class BackupService(
             var safetyBackup = await CreateSafetyBackupAsync(cancellationToken);
             var lastRun = await settings.GetAsync<BackupRunDto>(LastRunKey, cancellationToken);
             var apiKey = await settings.GetRawAsync(ApiKeyService.SettingKey, cancellationToken);
-            await snapshot.RestoreAsync(databasePath, cancellationToken);
-
             // O histórico de backups e a chave de API pertencem a esta instalação, não aos dados:
-            // não podem voltar no tempo com eles (uma chave revogada não pode reviver).
-            if (lastRun is not null) await settings.SetAsync(LastRunKey, lastRun, cancellationToken);
-            await settings.SetRawAsync(ApiKeyService.SettingKey, apiKey, cancellationToken);
+            // não podem voltar no tempo com eles (uma chave revogada não pode reviver). A chave é
+            // regravada mesmo se a restauração falhar no meio, quando o banco já pode ter sido trocado.
+            try
+            {
+                await snapshot.RestoreAsync(databasePath, cancellationToken);
+            }
+            finally
+            {
+                await settings.SetRawAsync(ApiKeyService.SettingKey, apiKey, CancellationToken.None);
+            }
+            if (lastRun is not null) await settings.SetAsync(LastRunKey, lastRun, CancellationToken.None);
             return new RestoreResultDto(stored.FileName, safetyBackup);
         }
         finally

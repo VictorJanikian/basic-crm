@@ -148,6 +148,26 @@ public sealed class BackupServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task A_restore_that_fails_midway_does_not_bring_back_an_old_api_key()
+    {
+        ApiKeyService ApiKeys() => new(new SettingsService(_database.CreateDbContext()), _clock);
+        var oldKey = await ApiKeys().GenerateAsync();
+        var oldKeySetting = await new SettingsService(_database.CreateDbContext()).GetRawAsync(ApiKeyService.SettingKey);
+        var backup = await CreateService().RunAsync();
+        await ApiKeys().RevokeAsync();
+        _snapshot.SimulateRestoredData = async () =>
+        {
+            await new SettingsService(_database.CreateDbContext()).SetRawAsync(ApiKeyService.SettingKey, oldKeySetting);
+            throw new InvalidOperationException("migração falhou");
+        };
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            CreateService().RestoreAsync(new(BackupLocation.Local, backup.FileName!)));
+
+        Assert.False(await ApiKeys().IsValidAsync(oldKey.Key));
+    }
+
+    [Fact]
     public async Task Restore_is_refused_when_the_current_data_cannot_be_saved_first()
     {
         var backup = await CreateService().RunAsync();
