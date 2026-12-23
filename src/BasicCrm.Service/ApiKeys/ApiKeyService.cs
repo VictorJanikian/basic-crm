@@ -15,7 +15,7 @@ public record GeneratedApiKeyDto(string Key, ApiKeyStatusDto Status);
 /// </summary>
 public class ApiKeyService(SettingsService settings, IClock clock)
 {
-    private const string SettingKey = "api.key";
+    public const string SettingKey = "api.key";
     private const string Prefix = "bcrm_";
     private const int RandomBytes = 32;
     private const int HintLength = 4;

@@ -9,10 +9,13 @@ namespace BasicCrm.Host.Security;
 /// scripts, o servidor MCP) precisa da chave de API. Um programa local poderia forjar o cabeçalho,
 /// mas ele já teria acesso direto ao arquivo do banco; a proteção é contra sites abertos no navegador
 /// e para que o acesso de agentes seja sempre explícito.
+/// A chave não abre as rotas administrativas: com ela um agente não troca a própria chave
+/// nem restaura um backup antigo por cima dos dados atuais.
 /// </summary>
 public class ApiAccessGuard(RequestDelegate next)
 {
-    private const string AccessedWithApiKeyItem = "BasicCrm.AccessedWithApiKey";
+    private static readonly string[] ScreenOnlyPaths = ["/api/api-key", "/api/backup"];
+
     private const string ApiKeyHeader = "X-Api-Key";
     private const string BearerPrefix = "Bearer ";
 
@@ -46,11 +49,19 @@ public class ApiAccessGuard(RequestDelegate next)
             return;
         }
 
-        context.Items[AccessedWithApiKeyItem] = true;
+        if (ScreenOnlyPaths.Any(screenOnly => path.StartsWithSegments(screenOnly)))
+        {
+            context.Response.StatusCode = StatusCodes.Status403Forbidden;
+            await context.Response.WriteAsJsonAsync(new
+            {
+                title = "Acesso negado",
+                detail = "Chave de API e backups só podem ser gerenciados pela tela do Basic CRM.",
+            });
+            return;
+        }
+
         await next(context);
     }
-
-    public static bool AccessedWithApiKey(HttpContext context) => context.Items.ContainsKey(AccessedWithApiKeyItem);
 
     private static bool IsFromTheCrmScreen(HttpRequest request) =>
         request.Headers["Sec-Fetch-Site"] == "same-origin";

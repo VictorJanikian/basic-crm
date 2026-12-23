@@ -50,4 +50,4 @@ O servidor MCP fica em `/mcp` (Streamable HTTP), no mesmo endereço do sistema.
 
 Ferramentas: `list_projects`, `get_project`, `search_contacts`, `get_contact`, `add_contact`, `update_contact`, `move_contact_stage` e `add_interaction`. Nenhuma delas exclui dados.
 
-A mesma chave libera a API REST (`/api`) para scripts, no cabeçalho `Authorization: Bearer <chave>` ou `X-Api-Key`. A própria tela do sistema não precisa dela. Gerar uma nova chave ou revogar corta o acesso da anterior na hora.
+A mesma chave libera a API REST (`/api`) para scripts, exceto backups e a própria chave,, no cabeçalho `Authorization: Bearer <chave>` ou `X-Api-Key`. A própria tela do sistema não precisa dela. Gerar uma nova chave ou revogar corta o acesso da anterior na hora.

@@ -51,6 +51,28 @@ public class SettingsService(ICrmDbContext db)
         await db.SaveChangesAsync(cancellationToken);
     }
 
+    public async Task<string?> GetRawAsync(string key, CancellationToken cancellationToken = default)
+    {
+        var setting = await db.Settings.AsNoTracking().SingleOrDefaultAsync(s => s.Key == key, cancellationToken);
+        return setting?.Value;
+    }
+
+    /// <summary>Grava o valor já serializado; <c>null</c> remove a configuração.</summary>
+    public async Task SetRawAsync(string key, string? value, CancellationToken cancellationToken = default)
+    {
+        if (value is null)
+        {
+            await RemoveAsync(key, cancellationToken);
+            return;
+        }
+
+        var setting = await db.Settings.SingleOrDefaultAsync(s => s.Key == key, cancellationToken);
+        if (setting is null) db.Settings.Add(new Setting { Key = key, Value = value });
+        else setting.Value = value;
+
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
     public async Task RemoveAsync(string key, CancellationToken cancellationToken = default)
     {
         var setting = await db.Settings.SingleOrDefaultAsync(s => s.Key == key, cancellationToken);

@@ -216,7 +216,7 @@ Cada fase termina com algo **utilizável e testável**.
 
 ### Fase 9 — API externa e servidor MCP
 - Chave de API gerada em Configurações → Acesso para agentes, mostrada uma única vez; o banco guarda só o hash (SHA-256). Gerar outra ou revogar corta a anterior na hora.
-- `ApiAccessGuard`: a tela do CRM é reconhecida pelo `Sec-Fetch-Site: same-origin`; qualquer outra chamada a `/api` e toda chamada a `/mcp` exige a chave (`Authorization: Bearer` ou `X-Api-Key`). Exceção: o retorno do login do Google. A chave não gerencia a si mesma (`/api/api-key` só pela tela).
+- `ApiAccessGuard`: a tela do CRM é reconhecida pelo `Sec-Fetch-Site: same-origin`; qualquer outra chamada a `/api` e toda chamada a `/mcp` exige a chave (`Authorization: Bearer` ou `X-Api-Key`). Exceção: o retorno do login do Google. Com a chave não se acessa `/api/api-key` nem `/api/backup` (só pela tela). Restaurar um backup mantém a chave atual: uma chave revogada não volta.
 - Servidor MCP em `/mcp` (Streamable HTTP, SDK oficial `ModelContextProtocol.AspNetCore`, sem estado) com as ferramentas:
   `list_projects`, `get_project` (etapas + campos personalizados, no lugar de `list_stages`/`list_custom_fields`), `search_contacts`, `get_contact` (com histórico), `add_contact`, `update_contact` (parcial), `move_contact_stage`, `add_interaction`. Nenhuma exclui dados.
 - Busca de contatos sem diferenciar maiúsculas/acentos e telefone comparado só pelos dígitos, em todos os projetos (para o agente não duplicar).
