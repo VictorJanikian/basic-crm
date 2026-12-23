@@ -1,4 +1,5 @@
 import { SettingsSection } from '@/components/SettingsSection'
+import { AgentAccessSection } from '@/features/agentAccess/AgentAccessSection'
 import { BackupSection } from '@/features/backup/BackupSection'
 import { ParserProfilesSection } from '@/features/parserProfiles/ParserProfilesSection'
 import { MyNamesEditor } from '@/features/settings/MyNamesEditor'
@@ -25,6 +26,13 @@ export function SettingsPage() {
 
         <SettingsSection title="Backup" description="Cópias de todos os dados, neste computador e, se você conectar, no Google Drive.">
           <BackupSection />
+        </SettingsSection>
+
+        <SettingsSection
+          title="Acesso para agentes"
+          description="Permite que agentes de IA (como o Claude Code) consultem e cadastrem contatos pelo servidor MCP."
+        >
+          <AgentAccessSection />
         </SettingsSection>
       </div>
     </div>

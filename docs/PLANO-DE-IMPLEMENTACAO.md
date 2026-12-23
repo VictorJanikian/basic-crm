@@ -92,7 +92,7 @@ BasicCrm.Host/
   Program.cs       DI, static files, fallback para index.html
   Api/             endpoints REST agrupados por recurso
   Mcp/             ferramentas MCP
-  Auth/            validação de API key (para acesso externo/agentes)
+  Security/        ApiAccessGuard: exige a chave de API de agentes e scripts
 ```
 
 ---
@@ -215,10 +215,13 @@ Cada fase termina com algo **utilizável e testável**.
 **Pré-requisito do usuário:** criar a credencial OAuth no Google Cloud Console (passo a passo na própria tela).
 
 ### Fase 9 — API externa e servidor MCP
-- API key gerada nas configurações; exigida para chamadas que não venham do próprio front.
-- Servidor MCP em `/mcp` (Streamable HTTP) com as ferramentas:
-  `list_projects`, `list_stages`, `list_custom_fields`, `search_contacts`, `add_contact`, `update_contact`, `move_contact_stage`, `add_interaction`.
-- Contatos criados por agentes registram a origem em `Source`.
+- Chave de API gerada em Configurações → Acesso para agentes, mostrada uma única vez; o banco guarda só o hash (SHA-256). Gerar outra ou revogar corta a anterior na hora.
+- `ApiAccessGuard`: a tela do CRM é reconhecida pelo `Sec-Fetch-Site: same-origin`; qualquer outra chamada a `/api` e toda chamada a `/mcp` exige a chave (`Authorization: Bearer` ou `X-Api-Key`). Exceção: o retorno do login do Google. A chave não gerencia a si mesma (`/api/api-key` só pela tela).
+- Servidor MCP em `/mcp` (Streamable HTTP, SDK oficial `ModelContextProtocol.AspNetCore`, sem estado) com as ferramentas:
+  `list_projects`, `get_project` (etapas + campos personalizados, no lugar de `list_stages`/`list_custom_fields`), `search_contacts`, `get_contact` (com histórico), `add_contact`, `update_contact` (parcial), `move_contact_stage`, `add_interaction`. Nenhuma exclui dados.
+- Busca de contatos sem diferenciar maiúsculas/acentos e telefone comparado só pelos dígitos, em todos os projetos (para o agente não duplicar).
+- Contatos criados por agentes sem origem informada ficam com `Source` = "Agente (MCP)".
+- A tela mostra o comando pronto do Claude Code e a configuração JSON para outros clientes.
 
 **Pronto quando:** um cliente MCP (ex.: Claude Code) consegue listar projetos e inserir um contato.
 

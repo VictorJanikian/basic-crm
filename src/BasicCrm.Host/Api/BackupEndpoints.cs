@@ -6,7 +6,7 @@ namespace BasicCrm.Host.Api;
 
 public static class BackupEndpoints
 {
-    private const string CallbackPath = "/api/backup/google/callback";
+    public const string GoogleCallbackPath = "/api/backup/google/callback";
 
     public static RouteGroupBuilder MapBackupEndpoints(this RouteGroupBuilder api)
     {
@@ -46,7 +46,7 @@ public static class BackupEndpoints
 
         google.MapPost("/authorize", async (HttpRequest request, IGoogleDriveAccount account, CancellationToken ct) =>
         {
-            var redirectUri = $"{request.Scheme}://{request.Host}{CallbackPath}";
+            var redirectUri = $"{request.Scheme}://{request.Host}{GoogleCallbackPath}";
             return new GoogleAuthorizationDto(await account.StartAuthorizationAsync(redirectUri, ct));
         });
 

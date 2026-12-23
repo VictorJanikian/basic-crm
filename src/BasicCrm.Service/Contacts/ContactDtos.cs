@@ -52,3 +52,21 @@ public record CreateContactRequest(
 }
 
 public record MoveContactStageRequest(int StageId, CreateInteractionRequest? Interaction = null);
+
+public record ContactSearchRequest(string? Query = null, int? ProjectId = null, int? StageId = null, int Limit = 20);
+
+public record ContactSearchResultDto(ContactDto Contact, string ProjectName, string StageName);
+
+/// <summary>
+/// Alteração parcial: <c>null</c> mantém o valor atual e texto vazio apaga.
+/// Nos campos personalizados, só as chaves enviadas mudam; um valor nulo apaga o campo.
+/// </summary>
+public record ContactPatch(
+    string? Name = null,
+    string? Company = null,
+    string? Phone = null,
+    string? Email = null,
+    string? Instagram = null,
+    string? Source = null,
+    string? Notes = null,
+    IReadOnlyDictionary<string, JsonElement>? CustomFields = null);

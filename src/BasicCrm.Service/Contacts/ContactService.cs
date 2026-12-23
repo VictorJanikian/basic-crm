@@ -1,4 +1,5 @@
 using System.Net.Mail;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using BasicCrm.Entities;
 using BasicCrm.Service.Abstractions;
@@ -11,6 +12,9 @@ namespace BasicCrm.Service.Contacts;
 
 public partial class ContactService(ICrmDbContext db, IClock clock)
 {
+    private const int MaxSearchResults = 100;
+    private const int MinPhoneDigits = 4;
+
     public async Task<IReadOnlyList<ContactDto>> ListAsync(int projectId, CancellationToken cancellationToken = default)
     {
         await EnsureProjectExistsAsync(projectId, cancellationToken);
@@ -65,6 +69,88 @@ public partial class ContactService(ICrmDbContext db, IClock clock)
 
         await db.SaveChangesAsync(cancellationToken);
         return await ToDtoAsync(contact, cancellationToken);
+    }
+
+    public async Task<ContactDto> PatchAsync(int projectId, int contactId, ContactPatch patch, CancellationToken cancellationToken = default)
+    {
+        var contact = await FindAsync(projectId, contactId, cancellationToken);
+
+        var customFields = new Dictionary<string, JsonElement>(contact.CustomFields);
+        foreach (var (key, value) in patch.CustomFields ?? new Dictionary<string, JsonElement>())
+        {
+            if (value.ValueKind == JsonValueKind.Null) customFields.Remove(key);
+            else customFields[key] = value;
+        }
+
+        var input = new ContactInput(
+            patch.Name ?? contact.Name,
+            patch.Company ?? contact.Company,
+            patch.Phone ?? contact.Phone,
+            patch.Email ?? contact.Email,
+            patch.Instagram ?? contact.Instagram,
+            patch.Source ?? contact.Source,
+            patch.Notes ?? contact.Notes,
+            customFields);
+        return await UpdateAsync(projectId, contactId, input, cancellationToken);
+    }
+
+    public async Task<ContactDto> FindByIdAsync(int contactId, CancellationToken cancellationToken = default)
+    {
+        var contact = await db.Contacts.SingleOrDefaultAsync(c => c.Id == contactId, cancellationToken)
+            ?? throw new NotFoundException("Contato não encontrado.");
+        return await ToDtoAsync(contact, cancellationToken);
+    }
+
+    /// <summary>
+    /// Busca sem diferenciar maiúsculas nem acentos. Telefones são comparados só pelos dígitos,
+    /// para "+55 (11) 99999-0000" ser achado por "11999990000".
+    /// </summary>
+    public async Task<IReadOnlyList<ContactSearchResultDto>> SearchAsync(ContactSearchRequest request, CancellationToken cancellationToken = default)
+    {
+        var limit = Math.Clamp(request.Limit, 1, MaxSearchResults);
+        var terms = SearchText.Normalize(request.Query ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var queryDigits = SearchText.Digits(request.Query ?? "");
+
+        var candidates = await db.Contacts
+            .AsNoTracking()
+            .Where(c => request.ProjectId == null || c.ProjectId == request.ProjectId)
+            .Where(c => request.StageId == null || c.StageId == request.StageId)
+            .OrderByDescending(c => c.CreatedAt)
+            .ThenByDescending(c => c.Id)
+            .Select(c => new { Contact = c, ProjectName = c.Project!.Name, StageName = c.Stage!.Name })
+            .ToListAsync(cancellationToken);
+
+        var matches = candidates
+            .Where(candidate => Matches(candidate.Contact, terms, queryDigits))
+            .Take(limit)
+            .ToList();
+
+        var ids = matches.Select(m => m.Contact.Id).ToList();
+        var interactionCounts = await db.Interactions
+            .Where(i => ids.Contains(i.ContactId))
+            .GroupBy(i => i.ContactId)
+            .Select(group => new { ContactId = group.Key, Count = group.Count() })
+            .ToDictionaryAsync(group => group.ContactId, group => group.Count, cancellationToken);
+
+        return matches
+            .Select(m => new ContactSearchResultDto(
+                ContactDto.From(m.Contact, interactionCounts.GetValueOrDefault(m.Contact.Id)), m.ProjectName, m.StageName))
+            .ToList();
+    }
+
+    private static bool Matches(Contact contact, string[] terms, string queryDigits)
+    {
+        if (terms.Length == 0)
+            return true;
+
+        var text = SearchText.Normalize(string.Join(' ',
+            contact.Name, contact.Company, contact.Email, contact.Instagram, contact.Source, contact.Phone));
+        if (terms.All(text.Contains))
+            return true;
+
+        return queryDigits.Length >= MinPhoneDigits
+            && contact.Phone is not null
+            && SearchText.Digits(contact.Phone).Contains(queryDigits);
     }
 
     public async Task DeleteAsync(int projectId, int contactId, CancellationToken cancellationToken = default)

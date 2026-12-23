@@ -5,4 +5,8 @@
     <ProjectReference Include="..\BasicCrm.Infrastructure\BasicCrm.Infrastructure.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <PackageReference Include="ModelContextProtocol.AspNetCore" Version="2.5.0" />
+  </ItemGroup>
+
 </Project>

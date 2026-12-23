@@ -50,4 +50,14 @@ public class SettingsService(ICrmDbContext db)
 
         await db.SaveChangesAsync(cancellationToken);
     }
+
+    public async Task RemoveAsync(string key, CancellationToken cancellationToken = default)
+    {
+        var setting = await db.Settings.SingleOrDefaultAsync(s => s.Key == key, cancellationToken);
+        if (setting is null)
+            return;
+
+        db.Settings.Remove(setting);
+        await db.SaveChangesAsync(cancellationToken);
+    }
 }

@@ -294,4 +294,94 @@ public sealed class ContactServiceTests : IDisposable
         Assert.Equal(_clock.UtcNow, updated.UpdatedAt);
         Assert.Equal(contact.StageChangedAt, updated.StageChangedAt);
     }
+
+    [Fact]
+    public async Task Patching_changes_only_the_informed_fields()
+    {
+        var project = await CreateProjectAsync();
+        var fields = new CustomFieldService(_database.CreateDbContext());
+        await fields.CreateAsync(project.Id, new CreateCustomFieldRequest("Área", CustomFieldType.Select, ["Família", "Trabalhista"]));
+        await fields.CreateAsync(project.Id, new CreateCustomFieldRequest("Valor", CustomFieldType.Number));
+        var contact = await CreateService().CreateAsync(project.Id, new CreateContactRequest(
+            "Ana", Company: "Clínica", Phone: "11 99999-0000", CustomFields: Fields(("area", "Família"), ("valor", 1500))));
+
+        var patched = await CreateService().PatchAsync(project.Id, contact.Id, new ContactPatch(
+            Company: "", Email: "ANA@lila.com", CustomFields: Fields(("valor", null), ("area", "trabalhista"))));
+
+        Assert.Equal("Ana", patched.Name);
+        Assert.Null(patched.Company);
+        Assert.Equal("11 99999-0000", patched.Phone);
+        Assert.Equal("ana@lila.com", patched.Email);
+        Assert.Equal(["area"], patched.CustomFields.Keys);
+        Assert.Equal("Trabalhista", patched.CustomFields["area"].GetString());
+    }
+
+    [Fact]
+    public async Task Patching_validates_like_a_full_update()
+    {
+        var project = await CreateProjectAsync();
+        var contact = await CreateService().CreateAsync(project.Id, new CreateContactRequest("Ana"));
+
+        await Assert.ThrowsAsync<BusinessRuleException>(() =>
+            CreateService().PatchAsync(project.Id, contact.Id, new ContactPatch(Name: " ")));
+        await Assert.ThrowsAsync<BusinessRuleException>(() =>
+            CreateService().PatchAsync(project.Id, contact.Id, new ContactPatch(CustomFields: Fields(("inexistente", "x")))));
+    }
+
+    [Fact]
+    public async Task A_contact_can_be_found_by_id_alone()
+    {
+        var project = await CreateProjectAsync();
+        var contact = await CreateService().CreateAsync(project.Id, new CreateContactRequest("Ana"));
+
+        var found = await CreateService().FindByIdAsync(contact.Id);
+
+        Assert.Equal(project.Id, found.ProjectId);
+        await Assert.ThrowsAsync<NotFoundException>(() => CreateService().FindByIdAsync(contact.Id + 1));
+    }
+
+    [Fact]
+    public async Task Search_ignores_case_and_accents_across_projects()
+    {
+        var lila = await CreateProjectAsync("Lila");
+        var sites = await CreateProjectAsync("Sites Advocacia");
+        await CreateService().CreateAsync(lila.Id, new CreateContactRequest("João Pereira", Company: "Clínica Sorriso"));
+        await CreateService().CreateAsync(sites.Id, new CreateContactRequest("Joana", Company: "Pereira Advogados"));
+        await CreateService().CreateAsync(sites.Id, new CreateContactRequest("Carla"));
+
+        var results = await CreateService().SearchAsync(new ContactSearchRequest("joao CLINICA"));
+
+        var result = Assert.Single(results);
+        Assert.Equal("João Pereira", result.Contact.Name);
+        Assert.Equal("Lila", result.ProjectName);
+        Assert.Equal("Prospectar", result.StageName);
+        Assert.Equal(["Joana", "João Pereira"], (await CreateService().SearchAsync(new ContactSearchRequest("pereira"))).Select(r => r.Contact.Name));
+    }
+
+    [Fact]
+    public async Task Search_matches_phones_by_digits()
+    {
+        var project = await CreateProjectAsync();
+        await CreateService().CreateAsync(project.Id, new CreateContactRequest("Ana", Phone: "+55 (11) 99999-0000"));
+
+        Assert.Single(await CreateService().SearchAsync(new ContactSearchRequest("11999990000")));
+        Assert.Single(await CreateService().SearchAsync(new ContactSearchRequest("99999-0000")));
+        Assert.Empty(await CreateService().SearchAsync(new ContactSearchRequest("11888880000")));
+    }
+
+    [Fact]
+    public async Task Search_filters_by_project_and_stage_and_respects_the_limit()
+    {
+        var lila = await CreateProjectAsync("Lila");
+        var sites = await CreateProjectAsync("Sites Advocacia");
+        var ana = await CreateService().CreateAsync(lila.Id, new CreateContactRequest("Ana"));
+        await CreateService().CreateAsync(lila.Id, new CreateContactRequest("Bruna"));
+        await CreateService().CreateAsync(sites.Id, new CreateContactRequest("Carla"));
+        await CreateService().MoveToStageAsync(lila.Id, ana.Id, new MoveContactStageRequest(StageId(lila, "Prospectado")));
+
+        Assert.Equal(2, (await CreateService().SearchAsync(new ContactSearchRequest(ProjectId: lila.Id))).Count);
+        Assert.Equal("Ana", Assert.Single(await CreateService().SearchAsync(
+            new ContactSearchRequest(ProjectId: lila.Id, StageId: StageId(lila, "Prospectado")))).Contact.Name);
+        Assert.Single(await CreateService().SearchAsync(new ContactSearchRequest(Limit: 1)));
+    }
 }
