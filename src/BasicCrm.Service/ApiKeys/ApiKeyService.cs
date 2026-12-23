@@ -1,7 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
 using BasicCrm.Service.Abstractions;
-using BasicCrm.Service.Settings;
 
 namespace BasicCrm.Service.ApiKeys;
 
@@ -9,39 +8,47 @@ public record ApiKeyStatusDto(bool Configured, DateTime? CreatedAt, string? Hint
 
 public record GeneratedApiKeyDto(string Key, ApiKeyStatusDto Status);
 
+public record StoredApiKey(string Hash, DateTime CreatedAt, string Hint);
+
 /// <summary>
-/// Só o hash da chave é guardado: ela aparece uma única vez, ao ser gerada,
-/// e não vaza junto com os backups do banco.
+/// Fica fora do banco de propósito: assim a chave não entra nos backups e uma restauração
+/// nunca traz de volta uma chave que já foi trocada ou revogada.
 /// </summary>
-public class ApiKeyService(SettingsService settings, IClock clock)
+public interface IApiKeyStore
 {
-    public const string SettingKey = "api.key";
+    Task<StoredApiKey?> LoadAsync(CancellationToken cancellationToken);
+    Task SaveAsync(StoredApiKey key, CancellationToken cancellationToken);
+    Task DeleteAsync(CancellationToken cancellationToken);
+}
+
+/// <summary>
+/// Só o hash da chave é guardado: ela aparece uma única vez, ao ser gerada.
+/// </summary>
+public class ApiKeyService(IApiKeyStore store, IClock clock)
+{
     private const string Prefix = "bcrm_";
     private const int RandomBytes = 32;
     private const int HintLength = 4;
 
-    private record StoredApiKey(string Hash, DateTime CreatedAt, string Hint);
-
     public async Task<ApiKeyStatusDto> GetStatusAsync(CancellationToken cancellationToken = default) =>
-        ToStatus(await settings.GetAsync<StoredApiKey>(SettingKey, cancellationToken));
+        ToStatus(await store.LoadAsync(cancellationToken));
 
     public async Task<GeneratedApiKeyDto> GenerateAsync(CancellationToken cancellationToken = default)
     {
         var key = Prefix + Base64Url(RandomNumberGenerator.GetBytes(RandomBytes));
         var stored = new StoredApiKey(Hash(key), clock.UtcNow, key[^HintLength..]);
-        await settings.SetAsync(SettingKey, stored, cancellationToken);
+        await store.SaveAsync(stored, cancellationToken);
         return new GeneratedApiKeyDto(key, ToStatus(stored));
     }
 
-    public Task RevokeAsync(CancellationToken cancellationToken = default) =>
-        settings.RemoveAsync(SettingKey, cancellationToken);
+    public Task RevokeAsync(CancellationToken cancellationToken = default) => store.DeleteAsync(cancellationToken);
 
     public async Task<bool> IsValidAsync(string? presentedKey, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(presentedKey))
             return false;
 
-        var stored = await settings.GetAsync<StoredApiKey>(SettingKey, cancellationToken);
+        var stored = await store.LoadAsync(cancellationToken);
         if (stored is null)
             return false;
 

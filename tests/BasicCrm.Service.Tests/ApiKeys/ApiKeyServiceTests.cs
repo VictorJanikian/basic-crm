@@ -1,18 +1,14 @@
 using BasicCrm.Service.ApiKeys;
-using BasicCrm.Service.Settings;
 using BasicCrm.Service.Tests.Support;
-using Microsoft.EntityFrameworkCore;
 
 namespace BasicCrm.Service.Tests.ApiKeys;
 
-public sealed class ApiKeyServiceTests : IDisposable
+public sealed class ApiKeyServiceTests
 {
-    private readonly TestDatabase _database = new();
+    private readonly InMemoryApiKeyStore _store = new();
     private readonly FixedClock _clock = new();
 
-    public void Dispose() => _database.Dispose();
-
-    private ApiKeyService CreateService() => new(new SettingsService(_database.CreateDbContext()), _clock);
+    private ApiKeyService CreateService() => new(_store, _clock);
 
     [Fact]
     public async Task Without_a_generated_key_nothing_is_accepted()
@@ -36,10 +32,8 @@ public sealed class ApiKeyServiceTests : IDisposable
         Assert.True(await CreateService().IsValidAsync(generated.Key));
         Assert.True(await CreateService().IsValidAsync($"  {generated.Key} "));
         Assert.False(await CreateService().IsValidAsync(generated.Key + "x"));
-
-        await using var db = _database.CreateDbContext();
-        var setting = await db.Settings.SingleAsync(s => s.Key == "api.key");
-        Assert.DoesNotContain(generated.Key, setting.Value);
+        Assert.NotEqual(generated.Key, _store.Stored!.Hash);
+        Assert.DoesNotContain(generated.Key, _store.Stored.Hash);
     }
 
     [Fact]
@@ -62,5 +56,24 @@ public sealed class ApiKeyServiceTests : IDisposable
 
         Assert.False((await CreateService().GetStatusAsync()).Configured);
         Assert.False(await CreateService().IsValidAsync(generated.Key));
+    }
+
+    private sealed class InMemoryApiKeyStore : IApiKeyStore
+    {
+        public StoredApiKey? Stored { get; private set; }
+
+        public Task<StoredApiKey?> LoadAsync(CancellationToken cancellationToken) => Task.FromResult(Stored);
+
+        public Task SaveAsync(StoredApiKey key, CancellationToken cancellationToken)
+        {
+            Stored = key;
+            return Task.CompletedTask;
+        }
+
+        public Task DeleteAsync(CancellationToken cancellationToken)
+        {
+            Stored = null;
+            return Task.CompletedTask;
+        }
     }
 }

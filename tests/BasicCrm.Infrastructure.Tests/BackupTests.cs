@@ -3,6 +3,7 @@ using BasicCrm.Entities;
 using BasicCrm.Infrastructure.Backups;
 using BasicCrm.Infrastructure.Persistence;
 using BasicCrm.Service;
+using BasicCrm.Service.ApiKeys;
 using BasicCrm.Service.Backups;
 using BasicCrm.Service.Common;
 using Microsoft.Data.Sqlite;
@@ -50,6 +51,23 @@ public sealed class BackupTests : IAsyncLifetime
         Assert.Contains(backup.FileName, localFiles);
         var overview = await RunInScopeAsync(service => service.GetOverviewAsync());
         Assert.Equal(latest.FileName, overview.LastRun?.FileName);
+    }
+
+    [Fact]
+    public async Task Api_key_stays_out_of_backups_so_a_restore_cannot_revive_a_revoked_one()
+    {
+        var oldKey = await RunInScopeAsync<ApiKeyService, GeneratedApiKeyDto>(service => service.GenerateAsync());
+        var backup = await RunInScopeAsync(service => service.RunAsync());
+        var newKey = await RunInScopeAsync<ApiKeyService, GeneratedApiKeyDto>(service => service.GenerateAsync());
+
+        await RunInScopeAsync(service => service.RestoreAsync(new(BackupLocation.Local, backup.FileName!)));
+
+        Assert.False(await RunInScopeAsync<ApiKeyService, bool>(service => service.IsValidAsync(oldKey.Key)));
+        Assert.True(await RunInScopeAsync<ApiKeyService, bool>(service => service.IsValidAsync(newKey.Key)));
+        Assert.True(File.Exists(Path.Combine(_folder.FullName, "api-key.json")));
+
+        await RunInScopeAsync<ApiKeyService, bool>(async service => { await service.RevokeAsync(); return true; });
+        Assert.False(await RunInScopeAsync<ApiKeyService, bool>(service => service.IsValidAsync(newKey.Key)));
     }
 
     [Fact]
@@ -115,6 +133,12 @@ public sealed class BackupTests : IAsyncLifetime
 
         await Assert.ThrowsAsync<NotFoundException>(() => local.DeleteAsync(@"..\crm.db", CancellationToken.None));
         await Assert.ThrowsAsync<NotFoundException>(() => local.DeleteAsync("crm.db", CancellationToken.None));
+    }
+
+    private async Task<TResult> RunInScopeAsync<TService, TResult>(Func<TService, Task<TResult>> action) where TService : notnull
+    {
+        await using var scope = _services.CreateAsyncScope();
+        return await action(scope.ServiceProvider.GetRequiredService<TService>());
     }
 
     private async Task<T> RunInScopeAsync<T>(Func<BackupService, Task<T>> action)

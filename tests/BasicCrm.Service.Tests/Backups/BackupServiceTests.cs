@@ -1,5 +1,4 @@
 using System.IO.Compression;
-using BasicCrm.Service.ApiKeys;
 using BasicCrm.Service.Backups;
 using BasicCrm.Service.Common;
 using BasicCrm.Service.Settings;
@@ -127,46 +126,6 @@ public sealed class BackupServiceTests : IDisposable
         Assert.Equal(backup.FileName, (await CreateService().GetOverviewAsync()).LastRun?.FileName);
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task Restore_does_not_bring_back_an_old_api_key(bool generateNewKey)
-    {
-        ApiKeyService ApiKeys() => new(new SettingsService(_database.CreateDbContext()), _clock);
-        var oldKey = await ApiKeys().GenerateAsync();
-        var oldKeySetting = await new SettingsService(_database.CreateDbContext()).GetRawAsync(ApiKeyService.SettingKey);
-        var backup = await CreateService().RunAsync();
-        var newKey = generateNewKey ? await ApiKeys().GenerateAsync() : null;
-        if (!generateNewKey) await ApiKeys().RevokeAsync();
-        _snapshot.SimulateRestoredData = () =>
-            new SettingsService(_database.CreateDbContext()).SetRawAsync(ApiKeyService.SettingKey, oldKeySetting);
-
-        await CreateService().RestoreAsync(new(BackupLocation.Local, backup.FileName!));
-
-        Assert.False(await ApiKeys().IsValidAsync(oldKey.Key));
-        Assert.Equal(generateNewKey, await ApiKeys().IsValidAsync(newKey?.Key));
-    }
-
-    [Fact]
-    public async Task A_restore_that_fails_midway_does_not_bring_back_an_old_api_key()
-    {
-        ApiKeyService ApiKeys() => new(new SettingsService(_database.CreateDbContext()), _clock);
-        var oldKey = await ApiKeys().GenerateAsync();
-        var oldKeySetting = await new SettingsService(_database.CreateDbContext()).GetRawAsync(ApiKeyService.SettingKey);
-        var backup = await CreateService().RunAsync();
-        await ApiKeys().RevokeAsync();
-        _snapshot.SimulateRestoredData = async () =>
-        {
-            await new SettingsService(_database.CreateDbContext()).SetRawAsync(ApiKeyService.SettingKey, oldKeySetting);
-            throw new InvalidOperationException("migração falhou");
-        };
-
-        await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            CreateService().RestoreAsync(new(BackupLocation.Local, backup.FileName!)));
-
-        Assert.False(await ApiKeys().IsValidAsync(oldKey.Key));
-    }
-
     [Fact]
     public async Task Restore_is_refused_when_the_current_data_cannot_be_saved_first()
     {
@@ -209,7 +168,6 @@ public sealed class BackupServiceTests : IDisposable
         public string Content { get; set; } = "banco 1";
         public bool Fail { get; set; }
         public string? Restored { get; private set; }
-        public Func<Task>? SimulateRestoredData { get; set; }
 
         public Task CreateAsync(string destinationFile, CancellationToken cancellationToken)
         {
@@ -217,11 +175,8 @@ public sealed class BackupServiceTests : IDisposable
             return File.WriteAllTextAsync(destinationFile, Content, cancellationToken);
         }
 
-        public async Task RestoreAsync(string sourceFile, CancellationToken cancellationToken)
-        {
+        public async Task RestoreAsync(string sourceFile, CancellationToken cancellationToken) =>
             Restored = await File.ReadAllTextAsync(sourceFile, cancellationToken);
-            if (SimulateRestoredData is not null) await SimulateRestoredData();
-        }
     }
 
     private sealed class FakeDestination(BackupLocation location) : IBackupDestination

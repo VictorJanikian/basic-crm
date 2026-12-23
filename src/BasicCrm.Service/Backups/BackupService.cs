@@ -1,7 +1,6 @@
 using System.IO.Compression;
 using System.Text.Json;
 using BasicCrm.Service.Abstractions;
-using BasicCrm.Service.ApiKeys;
 using BasicCrm.Service.Common;
 using BasicCrm.Service.Settings;
 
@@ -127,18 +126,9 @@ public class BackupService(
 
             var safetyBackup = await CreateSafetyBackupAsync(cancellationToken);
             var lastRun = await settings.GetAsync<BackupRunDto>(LastRunKey, cancellationToken);
-            var apiKey = await settings.GetRawAsync(ApiKeyService.SettingKey, cancellationToken);
-            // O histórico de backups e a chave de API pertencem a esta instalação, não aos dados:
-            // não podem voltar no tempo com eles (uma chave revogada não pode reviver). A chave é
-            // regravada mesmo se a restauração falhar no meio, quando o banco já pode ter sido trocado.
-            try
-            {
-                await snapshot.RestoreAsync(databasePath, cancellationToken);
-            }
-            finally
-            {
-                await settings.SetRawAsync(ApiKeyService.SettingKey, apiKey, CancellationToken.None);
-            }
+            await snapshot.RestoreAsync(databasePath, cancellationToken);
+
+            // O histórico de backups descreve os arquivos guardados, não os dados; não deve voltar no tempo com eles.
             if (lastRun is not null) await settings.SetAsync(LastRunKey, lastRun, CancellationToken.None);
             return new RestoreResultDto(stored.FileName, safetyBackup);
         }
