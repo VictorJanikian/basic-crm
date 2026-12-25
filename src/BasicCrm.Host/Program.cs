@@ -53,6 +53,12 @@ await using (var scope = app.Services.CreateAsyncScope())
 
 app.Environment.UseEmbeddedWebRootWhenMissing();
 app.UseExceptionHandler();
+app.Use((context, next) =>
+{
+    // Segunda barreira para o chat: nenhuma imagem de fora carrega na tela, nem se o front deixasse passar.
+    context.Response.Headers.ContentSecurityPolicy = "img-src 'self' data:";
+    return next(context);
+});
 app.UseMiddleware<ApiAccessGuard>();
 app.UseStatusCodePages();
 app.UseDefaultFiles();

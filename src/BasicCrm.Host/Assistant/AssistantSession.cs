@@ -26,6 +26,25 @@ public sealed class AssistantSession(
     private const string ChromeServerName = "chrome-devtools";
     private static readonly TimeSpan ShutdownTimeout = TimeSpan.FromSeconds(5);
 
+    /// <summary>
+    /// Só o necessário para navegar, ler e preencher páginas. Ficam de fora, entre outras, upload_file (lê
+    /// arquivos do disco), gravação de tela e as ferramentas de console, rede e DevTools.
+    /// </summary>
+    private static readonly string[] AllowedBrowserTools =
+    [
+        "new_page", "navigate_page", "list_pages", "select_page", "close_page", "wait_for",
+        "take_snapshot", "take_screenshot", "click", "hover", "fill", "fill_form", "type_text", "press_key", "handle_dialog",
+    ];
+
+    /// <summary>
+    /// O Chrome do assistente não alcança o próprio Basic CRM: lá ele seria tratado como a tela (Sec-Fetch-Site
+    /// same-origin) e poderia, por exemplo, gerar uma chave de API ou restaurar um backup. Outros nomes que
+    /// apontem para esta máquina são barrados pelo AllowedHosts do servidor.
+    /// </summary>
+    private static readonly string[] BlockedBrowserUrls =
+        // No URLPattern os dois-pontos do IPv6 precisam de escape.
+        ["*://localhost:*/*", "*://127.0.0.1:*/*", @"*://[\:\:1]:*/*", "*://0.0.0.0:*/*"];
+
     private readonly AssistantTranscript transcript = new();
     private readonly SemaphoreSlim turnGate = new(1, 1);
     private readonly Lock sync = new();
@@ -121,7 +140,8 @@ public sealed class AssistantSession(
                 ?? throw new BusinessRuleException("O Claude Code não foi encontrado neste computador.");
             var workFolder = Directory.CreateDirectory(Path.Combine(databaseOptions.DataDirectory, "assistente")).FullName;
             var mcpConfigPath = Path.Combine(workFolder, "mcp.json");
-            File.WriteAllText(mcpConfigPath, JsonSerializer.Serialize(McpConfig()));
+            var browserFolder = Directory.CreateDirectory(Path.Combine(workFolder, "navegador")).FullName;
+            File.WriteAllText(mcpConfigPath, JsonSerializer.Serialize(McpConfig(browserFolder)));
 
             var started = Process.Start(StartInfo(claudePath, workFolder, mcpConfigPath))
                 ?? throw new BusinessRuleException("Não foi possível iniciar o Claude Code.");
@@ -166,11 +186,13 @@ public sealed class AssistantSession(
             "--disable-slash-commands",
             "--permission-mode", "dontAsk",
             "--permission-prompts", "none",
-            "--allowedTools", $"mcp__{CrmServerName}", $"mcp__{ChromeServerName}",
             "--no-session-persistence",
             "--system-prompt", AssistantInstructions.SystemPrompt,
         ];
         foreach (var argument in arguments) startInfo.ArgumentList.Add(argument);
+        startInfo.ArgumentList.Add("--allowedTools");
+        startInfo.ArgumentList.Add($"mcp__{CrmServerName}");
+        foreach (var tool in AllowedBrowserTools) startInfo.ArgumentList.Add($"mcp__{ChromeServerName}__{tool}");
         if (!string.IsNullOrWhiteSpace(options.Model))
         {
             startInfo.ArgumentList.Add("--model");
@@ -187,7 +209,7 @@ public sealed class AssistantSession(
         return startInfo;
     }
 
-    private object McpConfig() => new Dictionary<string, object>
+    private object McpConfig(string browserFolder) => new Dictionary<string, object>
     {
         ["mcpServers"] = new Dictionary<string, object>
         {
@@ -197,14 +219,29 @@ public sealed class AssistantSession(
                 url = $"{ServerAddress()}/mcp",
                 headers = new Dictionary<string, string> { ["Authorization"] = $"Bearer {accessToken.Value}" },
             },
-            // --isolated: um perfil temporário, sem cookies nem contas do Chrome do usuário.
             [ChromeServerName] = new
             {
                 command = "cmd.exe",
-                args = new[] { "/c", "npx", "-y", options.ChromeDevToolsPackage, "--isolated" },
+                args = BrowserServerArguments(browserFolder),
             },
         },
     };
+
+    private string[] BrowserServerArguments(string browserFolder) =>
+    [
+        "/c", "npx", "-y", options.ChromeDevToolsPackage,
+        // Perfil temporário, sem cookies nem contas do Chrome do usuário.
+        "--isolated",
+        "--fileNavigations=false",
+        "--javascriptEvaluation=false",
+        "--no-category-emulation",
+        "--no-category-performance",
+        "--no-category-memory",
+        "--no-usage-statistics",
+        // Capturas de tela salvas em arquivo só podem ir para esta pasta.
+        "--workspace", browserFolder,
+        .. BlockedBrowserUrls.SelectMany(pattern => new[] { "--blockedUrlPattern", pattern }),
+    ];
 
     private string ServerAddress()
     {

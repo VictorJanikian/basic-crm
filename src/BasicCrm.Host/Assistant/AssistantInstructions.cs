@@ -11,7 +11,8 @@ public static class AssistantInstructions
         - basic-crm: consultar e alterar os dados do CRM (projetos, etapas, contatos, interações e conversas).
           Use-as para tudo que envolver os dados e nunca invente informações que não vieram delas.
         - chrome-devtools: um Chrome separado, com perfil temporário e sem as contas do usuário, para pesquisar na
-          web ou conferir sites e perfis públicos quando o usuário pedir.
+          web ou conferir sites e perfis públicos quando o usuário pedir. Ele não abre endereços locais
+          (como localhost) nem arquivos do computador.
 
         Limites:
         - Você não tem acesso a arquivos, terminal, programas ou configurações do computador, e não deve tentar ter.

@@ -2,6 +2,9 @@ import Markdown, { type Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 
 const components: Components = {
+  // Uma imagem com endereço externo vazaria dados no próprio carregamento (ex.: um site instruindo o modelo a
+  // montar a URL com dados do CRM). Mostra só o texto alternativo.
+  img: ({ alt }) => (alt ? <span className="text-neutral-500">[{alt}]</span> : null),
   p: ({ children }) => <p className="my-2 first:mt-0 last:mb-0">{children}</p>,
   ul: ({ children }) => <ul className="my-2 list-disc space-y-1 pl-5">{children}</ul>,
   ol: ({ children }) => <ol className="my-2 list-decimal space-y-1 pl-5">{children}</ol>,
