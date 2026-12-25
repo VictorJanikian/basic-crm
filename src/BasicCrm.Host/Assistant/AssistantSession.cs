@@ -1,52 +1,17 @@
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
-using System.Text.Json;
 using System.Threading.Channels;
-using BasicCrm.Infrastructure.Persistence;
 using BasicCrm.Service.Common;
-using Microsoft.AspNetCore.Hosting.Server;
-using Microsoft.AspNetCore.Hosting.Server.Features;
 
 namespace BasicCrm.Host.Assistant;
 
 /// <summary>
-/// O chat da tela conversa com um Claude Code rodando em segundo plano, com a conta já logada neste
-/// computador. O processo fica vivo entre as mensagens (é ele que guarda o contexto da conversa) e
-/// nasce sem nenhuma ferramenta própria: nada de arquivos, terminal ou web, só os servidores MCP do
-/// Basic CRM e do Chrome DevTools, e sem as configurações do usuário (hooks, plugins, outros MCPs).
+/// O chat da tela conversa com um Claude Code em segundo plano (ver <see cref="ClaudeLauncher"/>). O processo
+/// fica vivo entre as mensagens, porque é ele que guarda o contexto da conversa.
 /// </summary>
-public sealed class AssistantSession(
-    AssistantOptions options,
-    AssistantAccessToken accessToken,
-    DatabaseOptions databaseOptions,
-    IServer server,
-    ILogger<AssistantSession> logger) : IAsyncDisposable
+public sealed class AssistantSession(ClaudeLauncher launcher, ILogger<AssistantSession> logger) : IAsyncDisposable
 {
-    private const string CrmServerName = "basic-crm";
-    private const string ChromeServerName = "chrome-devtools";
     private static readonly TimeSpan ShutdownTimeout = TimeSpan.FromSeconds(5);
-
-    /// <summary>
-    /// Só o necessário para navegar, ler e preencher páginas. Ficam de fora, entre outras, upload_file (lê
-    /// arquivos do disco), gravação de tela e as ferramentas de console, rede e DevTools.
-    /// </summary>
-    private static readonly string[] AllowedBrowserTools =
-    [
-        "new_page", "navigate_page", "list_pages", "select_page", "close_page", "wait_for",
-        "take_snapshot", "take_screenshot", "click", "hover", "fill", "fill_form", "type_text", "press_key", "handle_dialog",
-    ];
-
-    /// <summary>
-    /// O Chrome do assistente não alcança o próprio Basic CRM: lá ele seria tratado como a tela (Sec-Fetch-Site
-    /// same-origin) e poderia, por exemplo, gerar uma chave de API ou restaurar um backup. Outros nomes que
-    /// apontem para esta máquina são barrados pelo AllowedHosts do servidor.
-    /// </summary>
-    private static readonly string[] BlockedBrowserUrls =
-        // No URLPattern os dois-pontos do IPv6 precisam de escape.
-        [
-            "*://localhost:*/*", "*://localhost.:*/*", "*://*.localhost:*/*", "*://*.localhost.:*/*",
-            "*://127.0.0.1:*/*", @"*://[\:\:1]:*/*", @"*://[\:\:]:*/*", "*://0.0.0.0:*/*",
-        ];
 
     private readonly AssistantTranscript transcript = new();
     private readonly SemaphoreSlim turnGate = new(1, 1);
@@ -58,7 +23,7 @@ public sealed class AssistantSession(
 
     public AssistantStateDto GetState()
     {
-        var unavailableReason = ClaudeCli.Locate(options) is null
+        var unavailableReason = !launcher.IsAvailable
             ? "O Claude Code não foi encontrado neste computador. Instale-o e entre com a sua conta (comando claude no terminal) para usar o assistente."
             : null;
         return new AssistantStateDto(unavailableReason is null, unavailableReason, turnGate.CurrentCount == 0, transcript.Snapshot());
@@ -81,11 +46,7 @@ public sealed class AssistantSession(
             lock (sync) currentTurn = turn;
 
             transcript.AddUserMessage(text);
-            WriteLine(running, new
-            {
-                type = "user",
-                message = new { role = "user", content = WithScreenContext(text, request) },
-            });
+            ClaudeLauncher.SendUserMessage(running, WithScreenContext(text, request));
             return ReadTurn(turn, cancellationToken);
         }
         catch
@@ -102,7 +63,7 @@ public sealed class AssistantSession(
         lock (sync) running = currentTurn is null ? null : process;
         if (running is null) return;
 
-        WriteLine(running, new
+        ClaudeLauncher.Send(running, new
         {
             type = "control_request",
             request_id = Guid.NewGuid().ToString("N"),
@@ -139,123 +100,11 @@ public sealed class AssistantSession(
         {
             if (process is { HasExited: false }) return process;
 
-            var claudePath = ClaudeCli.Locate(options)
-                ?? throw new BusinessRuleException("O Claude Code não foi encontrado neste computador.");
-            var workFolder = Directory.CreateDirectory(Path.Combine(databaseOptions.DataDirectory, "assistente")).FullName;
-            var mcpConfigPath = Path.Combine(workFolder, "mcp.json");
-            var browserFolder = Directory.CreateDirectory(Path.Combine(workFolder, "navegador")).FullName;
-            File.WriteAllText(mcpConfigPath, JsonSerializer.Serialize(McpConfig(browserFolder)));
-
-            var started = Process.Start(StartInfo(claudePath, workFolder, mcpConfigPath))
-                ?? throw new BusinessRuleException("Não foi possível iniciar o Claude Code.");
+            var started = launcher.Start(AssistantInstructions.ChatSystemPrompt);
             process = started;
             outputReader = Task.Run(() => ReadOutputAsync(started));
-            _ = Task.Run(() => LogErrorsAsync(started));
             return started;
         }
-    }
-
-    private ProcessStartInfo StartInfo(string claudePath, string workFolder, string mcpConfigPath)
-    {
-        var isCmdScript = claudePath.EndsWith(".cmd", StringComparison.OrdinalIgnoreCase);
-        var startInfo = new ProcessStartInfo(isCmdScript ? "cmd.exe" : claudePath)
-        {
-            WorkingDirectory = workFolder,
-            RedirectStandardInput = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            StandardOutputEncoding = System.Text.Encoding.UTF8,
-            StandardInputEncoding = new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: false),
-        };
-        if (isCmdScript)
-        {
-            startInfo.ArgumentList.Add("/c");
-            startInfo.ArgumentList.Add(claudePath);
-        }
-
-        string[] arguments =
-        [
-            "--print",
-            "--input-format", "stream-json",
-            "--output-format", "stream-json",
-            "--verbose",
-            "--include-partial-messages",
-            "--tools", "",
-            "--strict-mcp-config",
-            "--mcp-config", mcpConfigPath,
-            "--setting-sources", "",
-            "--disable-slash-commands",
-            "--permission-mode", "dontAsk",
-            "--permission-prompts", "none",
-            "--no-session-persistence",
-            "--system-prompt", AssistantInstructions.SystemPrompt,
-        ];
-        foreach (var argument in arguments) startInfo.ArgumentList.Add(argument);
-        startInfo.ArgumentList.Add("--allowedTools");
-        startInfo.ArgumentList.Add($"mcp__{CrmServerName}");
-        foreach (var tool in AllowedBrowserTools) startInfo.ArgumentList.Add($"mcp__{ChromeServerName}__{tool}");
-        if (!string.IsNullOrWhiteSpace(options.Model))
-        {
-            startInfo.ArgumentList.Add("--model");
-            startInfo.ArgumentList.Add(options.Model);
-        }
-
-        // Variáveis herdadas de uma sessão do Claude Code (quando o programa é aberto a partir de uma) fariam
-        // o novo processo se comportar como sessão filha daquela.
-        var inherited = startInfo.Environment.Keys
-            .Where(key => key.StartsWith("CLAUDE", StringComparison.OrdinalIgnoreCase) && !key.Equals("CLAUDE_CONFIG_DIR", StringComparison.OrdinalIgnoreCase))
-            .ToList();
-        foreach (var key in inherited) startInfo.Environment.Remove(key);
-
-        return startInfo;
-    }
-
-    private object McpConfig(string browserFolder) => new Dictionary<string, object>
-    {
-        ["mcpServers"] = new Dictionary<string, object>
-        {
-            [CrmServerName] = new
-            {
-                type = "http",
-                url = $"{ServerAddress()}/mcp",
-                headers = new Dictionary<string, string> { ["Authorization"] = $"Bearer {accessToken.Value}" },
-            },
-            [ChromeServerName] = new
-            {
-                command = "cmd.exe",
-                args = BrowserServerArguments(browserFolder),
-            },
-        },
-    };
-
-    private string[] BrowserServerArguments(string browserFolder) =>
-    [
-        "/c", "npx", "-y", options.ChromeDevToolsPackage,
-        // Perfil temporário, sem cookies nem contas do Chrome do usuário.
-        "--isolated",
-        "--fileNavigations=false",
-        "--javascriptEvaluation=false",
-        "--no-category-emulation",
-        "--no-category-performance",
-        "--no-category-memory",
-        "--no-usage-statistics",
-        // Capturas de tela salvas em arquivo só podem ir para esta pasta.
-        "--workspace", browserFolder,
-        .. BlockedBrowserUrls.SelectMany(pattern => new[] { "--blockedUrlPattern", pattern }),
-    ];
-
-    private string ServerAddress()
-    {
-        var addresses = server.Features.Get<IServerAddressesFeature>()?.Addresses ?? [];
-        return (addresses.FirstOrDefault(address => address.Contains("localhost")) ?? addresses.First()).TrimEnd('/');
-    }
-
-    private static void WriteLine(Process target, object message)
-    {
-        target.StandardInput.WriteLine(JsonSerializer.Serialize(message));
-        target.StandardInput.Flush();
     }
 
     private async Task ReadOutputAsync(Process source)
@@ -296,18 +145,6 @@ public sealed class AssistantSession(
 
         turn.Writer.TryComplete();
         turnGate.Release();
-    }
-
-    private async Task LogErrorsAsync(Process source)
-    {
-        try
-        {
-            while (await source.StandardError.ReadLineAsync() is { } line)
-                logger.LogWarning("Claude Code: {Line}", line);
-        }
-        catch (Exception exception) when (exception is IOException or ObjectDisposedException or InvalidOperationException)
-        {
-        }
     }
 
     private async Task StopProcessAsync()

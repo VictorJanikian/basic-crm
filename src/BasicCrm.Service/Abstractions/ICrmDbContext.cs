@@ -14,6 +14,8 @@ public interface ICrmDbContext
     DbSet<Message> Messages { get; }
     DbSet<ParserProfile> ParserProfiles { get; }
     DbSet<Setting> Settings { get; }
+    DbSet<AgentDefinition> AgentDefinitions { get; }
+    DbSet<AgentRun> AgentRuns { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

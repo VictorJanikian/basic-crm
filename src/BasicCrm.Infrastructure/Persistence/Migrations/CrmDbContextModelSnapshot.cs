@@ -17,6 +17,84 @@ namespace BasicCrm.Infrastructure.Persistence.Migrations
 #pragma warning disable 612, 618
             modelBuilder.HasAnnotation("ProductVersion", "10.0.16");
 
+            modelBuilder.Entity("BasicCrm.Entities.AgentDefinition", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(300)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("ProjectId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Prompt")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProjectId");
+
+                    b.ToTable("AgentDefinitions");
+                });
+
+            modelBuilder.Entity("BasicCrm.Entities.AgentRun", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("AgentDefinitionId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Error")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("FinishedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Inputs")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Prompt")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("StartedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Transcript")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AgentDefinitionId");
+
+                    b.HasIndex("StartedAt");
+
+                    b.ToTable("AgentRuns");
+                });
+
             modelBuilder.Entity("BasicCrm.Entities.Contact", b =>
                 {
                     b.Property<int>("Id")
@@ -351,6 +429,27 @@ namespace BasicCrm.Infrastructure.Persistence.Migrations
                     b.ToTable("StageTransitions");
                 });
 
+            modelBuilder.Entity("BasicCrm.Entities.AgentDefinition", b =>
+                {
+                    b.HasOne("BasicCrm.Entities.Project", "Project")
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Project");
+                });
+
+            modelBuilder.Entity("BasicCrm.Entities.AgentRun", b =>
+                {
+                    b.HasOne("BasicCrm.Entities.AgentDefinition", "AgentDefinition")
+                        .WithMany("Runs")
+                        .HasForeignKey("AgentDefinitionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("AgentDefinition");
+                });
+
             modelBuilder.Entity("BasicCrm.Entities.Contact", b =>
                 {
                     b.HasOne("BasicCrm.Entities.Project", "Project")
@@ -444,6 +543,11 @@ namespace BasicCrm.Infrastructure.Persistence.Migrations
                     b.Navigation("Interaction");
 
                     b.Navigation("ToStage");
+                });
+
+            modelBuilder.Entity("BasicCrm.Entities.AgentDefinition", b =>
+                {
+                    b.Navigation("Runs");
                 });
 
             modelBuilder.Entity("BasicCrm.Entities.Contact", b =>

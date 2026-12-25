@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using BasicCrm.Host.Agents;
 using BasicCrm.Host.Api;
 using BasicCrm.Host.Assistant;
 using BasicCrm.Host.Backups;
@@ -7,6 +8,7 @@ using BasicCrm.Host.Mcp;
 using BasicCrm.Host.Security;
 using BasicCrm.Infrastructure;
 using BasicCrm.Service;
+using BasicCrm.Service.Agents;
 using BasicCrm.Service.ChatParsing;
 
 var isScheduledBackup = ScheduledBackupRun.IsRequested(args);
@@ -49,16 +51,11 @@ await app.Services.InitializeDatabaseAsync();
 await using (var scope = app.Services.CreateAsyncScope())
 {
     await scope.ServiceProvider.GetRequiredService<ParserProfileService>().EnsureDefaultsAsync();
+    await scope.ServiceProvider.GetRequiredService<AgentService>().MarkUnfinishedRunsAsInterruptedAsync();
 }
 
 app.Environment.UseEmbeddedWebRootWhenMissing();
 app.UseExceptionHandler();
-app.Use((context, next) =>
-{
-    // Segunda barreira para o chat: nenhuma imagem de fora carrega na tela, nem se o front deixasse passar.
-    context.Response.Headers.ContentSecurityPolicy = "img-src 'self' data:";
-    return next(context);
-});
 app.UseMiddleware<ApiAccessGuard>();
 app.UseStatusCodePages();
 app.UseDefaultFiles();
@@ -76,6 +73,7 @@ api.MapParserProfileEndpoints();
 api.MapBackupEndpoints();
 api.MapApiKeyEndpoints();
 api.MapAssistantEndpoints();
+api.MapAgentEndpoints();
 api.MapFallback(() => Results.NotFound());
 
 app.MapMcp("/mcp");

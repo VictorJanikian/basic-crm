@@ -15,6 +15,8 @@ public class CrmDbContext(DbContextOptions<CrmDbContext> options) : DbContext(op
     public DbSet<Message> Messages => Set<Message>();
     public DbSet<ParserProfile> ParserProfiles => Set<ParserProfile>();
     public DbSet<Setting> Settings => Set<Setting>();
+    public DbSet<AgentDefinition> AgentDefinitions => Set<AgentDefinition>();
+    public DbSet<AgentRun> AgentRuns => Set<AgentRun>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

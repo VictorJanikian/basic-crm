@@ -115,6 +115,9 @@ Interaction           (Id, ContactId, Channel, OccurredAt, Summary?, RawText?, C
 Message               (Id, InteractionId, Sender [Me|Contact], SentAt?, Text, Order)
 ParserProfile         (Id, Name, Format, Pattern, DateFormat?, Priority, Enabled)
 Setting               (Key, Value)
+AgentDefinition       (Id, Name, Description?, Prompt, ProjectId?, CreatedAt, UpdatedAt)
+AgentRun              (Id, AgentDefinitionId, Status, Prompt, Inputs (JSON), Transcript?, Error?,
+                       StartedAt, FinishedAt?)
 ```
 
 - `PipelineStage.PromptInteraction`: indica se o modal de interação abre por padrão ao entrar nessa etapa (sempre opcional).
@@ -239,9 +242,14 @@ Cada fase termina com algo **utilizável e testável**.
 ### Fase 11 — Assistente embutido ✅
 - Botão **Assistente** na barra lateral abre um chat ao lado da tela.
 - Por trás, o Host roda o Claude Code instalado no computador (`claude -p` com entrada e saída em stream-json), usando a conta já logada. O processo fica vivo entre as mensagens e guarda o contexto; "Nova conversa" o encerra.
-- Confinamento: nenhuma ferramenta própria do Claude Code (`--tools ""`), só os MCPs `basic-crm` e `chrome-devtools` (`--strict-mcp-config`, permitidos em `dontAsk`), sem as configurações, hooks e plugins do usuário. O Chrome abre com perfil temporário (`--isolated`), sem as contas do usuário.
+- Confinamento: das ferramentas próprias do Claude Code só `WebSearch` e `WebFetch`; além delas, os MCPs `basic-crm` e `chrome-devtools` (`--strict-mcp-config`, permitidos em `dontAsk`), sem as configurações, hooks e plugins do usuário. O Chrome abre com perfil temporário (`--isolated`), sem `upload_file`, sem navegar para `file:` e sem alcançar `localhost`/`127.0.0.1`/`[::1]` (onde seria tratado como a própria tela).
 - O assistente entra no `/mcp` com uma credencial própria, gerada a cada execução, sem precisar da chave de API. Contatos que ele cria ficam com a origem "Assistente do Basic CRM".
 - A tela manda junto o projeto e o contato abertos, para "este projeto" fazer sentido. Quando ele altera dados, a tela se atualiza sozinha.
+
+### Fase 12 — Agentes ✅
+- Tela **Agentes**: tarefas salvas (nome, descrição, projeto opcional e a tarefa com campos `{{...}}`), com botão **Executar**, que pede os campos e abre o acompanhamento ao vivo, com **Parar**.
+- Cada execução roda num Claude Code próprio, separado do chat, em modo tarefa (sem perguntas, termina com um resumo). Até 3 ao mesmo tempo. O histórico (status, campos, conversa) fica no banco (`AgentDefinition`, `AgentRun`); execuções abertas quando o programa fecha viram "interrompidas".
+- O chat cria e ajusta agentes pelo MCP (`list_agents`, `create_agent`, `update_agent`); rodar é só pela tela.
 
 ---
 

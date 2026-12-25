@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { NavLink } from 'react-router'
-import { ArchiveIcon, ChevronRightIcon, PlusIcon, SettingsIcon, SparklesIcon } from 'lucide-react'
+import { ArchiveIcon, BotIcon, ChevronRightIcon, PlusIcon, SettingsIcon, SparklesIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { CreateProjectDialog } from '@/features/projects/CreateProjectDialog'
@@ -87,6 +87,9 @@ export function AppSidebar({ assistantOpen, onToggleAssistant }: AppSidebarProps
         <button onClick={onToggleAssistant} aria-pressed={assistantOpen} className={cn(footerLinkClass, assistantOpen && footerLinkActiveClass)}>
           <SparklesIcon /> Assistente
         </button>
+        <NavLink to="/agents" className={({ isActive }) => cn(footerLinkClass, isActive && footerLinkActiveClass)}>
+          <BotIcon /> Agentes
+        </NavLink>
         <NavLink to="/settings" className={({ isActive }) => cn(footerLinkClass, isActive && footerLinkActiveClass)}>
           <SettingsIcon /> Configurações
         </NavLink>

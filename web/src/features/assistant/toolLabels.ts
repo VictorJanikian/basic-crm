@@ -10,9 +10,12 @@ const crmLabels: Record<string, string> = {
   update_contact: 'Atualizou um contato',
   move_contact_stage: 'Mudou a etapa de um contato',
   add_interaction: 'Registrou uma interação',
+  list_agents: 'Consultou os agentes',
+  create_agent: 'Criou um agente',
+  update_agent: 'Atualizou um agente',
 }
 
-const readOnlyCrmTools = new Set(['list_projects', 'get_project', 'search_contacts', 'get_contact'])
+const readOnlyCrmTools = new Set(['list_projects', 'get_project', 'search_contacts', 'get_contact', 'list_agents'])
 
 export function toolLabel(toolName: string, input: Record<string, unknown>) {
   if (toolName.startsWith(crmPrefix)) {
@@ -26,6 +29,9 @@ export function toolLabel(toolName: string, input: Record<string, unknown>) {
     const url = input.url
     return typeof url === 'string' ? `Navegador: ${url}` : `Navegador: ${toolName.slice(chromePrefix.length).replaceAll('_', ' ')}`
   }
+
+  if (toolName === 'WebSearch' && typeof input.query === 'string') return `Pesquisou na web: ${input.query}`
+  if (toolName === 'WebFetch' && typeof input.url === 'string') return `Leu a página: ${input.url}`
 
   return toolName
 }

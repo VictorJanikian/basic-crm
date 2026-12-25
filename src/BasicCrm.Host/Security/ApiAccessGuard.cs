@@ -11,12 +11,13 @@ namespace BasicCrm.Host.Security;
 /// mas ele já teria acesso direto ao arquivo do banco; a proteção é contra sites abertos no navegador
 /// e para que o acesso de agentes seja sempre explícito.
 /// A chave não abre as rotas administrativas: com ela um agente não troca a própria chave, não
-/// restaura um backup antigo por cima dos dados atuais nem conversa com o assistente embutido.
+/// restaura um backup antigo por cima dos dados atuais nem usa o assistente e os agentes embutidos
+/// (que rodam com a conta do Claude do usuário).
 /// O assistente embutido entra no /mcp com a credencial própria que o programa entrega a ele.
 /// </summary>
 public class ApiAccessGuard(RequestDelegate next)
 {
-    private static readonly string[] ScreenOnlyPaths = ["/api/api-key", "/api/backup", "/api/assistant"];
+    private static readonly string[] ScreenOnlyPaths = ["/api/api-key", "/api/backup", "/api/assistant", "/api/agents"];
 
     private const string ApiKeyHeader = "X-Api-Key";
     private const string BearerPrefix = "Bearer ";

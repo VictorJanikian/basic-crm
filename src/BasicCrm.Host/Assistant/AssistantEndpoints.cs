@@ -42,7 +42,9 @@ public static class AssistantEndpoints
         services.AddSingleton(configuration.GetSection(AssistantOptions.SectionName).Get<AssistantOptions>() ?? new AssistantOptions());
         services.AddSingleton<AssistantAccessToken>();
         services.AddHttpContextAccessor();
+        services.AddSingleton<ClaudeLauncher>();
         services.AddSingleton<AssistantSession>();
+        services.AddSingleton<Agents.AgentRunner>();
         return services;
     }
 }

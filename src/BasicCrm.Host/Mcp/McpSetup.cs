@@ -30,7 +30,7 @@ public static class McpSetup
                 options.ServerInstructions = Instructions;
             })
             .WithHttpTransport()
-            .WithTools([typeof(CrmTools)], jsonOptions)
+            .WithTools([typeof(CrmTools), typeof(AgentTools)], jsonOptions)
             .WithRequestFilters(filters => filters.AddCallToolFilter(next => async (context, cancellationToken) =>
             {
                 try

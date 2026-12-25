@@ -47,9 +47,13 @@ Abra http://localhost:5080.
 - Backups e restauração ficam em **Configurações → Backup**. O automático roda por padrão uma vez por dia e guarda os últimos 15 em cada local. Com o programa instalado, ele acontece mesmo com o programa fechado (tarefa agendada **Basic CRM - backup**).
 - Para o Google Drive, crie no Google Cloud uma credencial OAuth do tipo **App para computador** (com a Google Drive API ativada), envie o JSON na tela e clique em "Conectar com o Google". O acesso é só aos arquivos que o próprio sistema cria (`drive.file`).
 
-## Assistente
+## Assistente e agentes
 
-O botão **Assistente**, na barra lateral, abre um chat com o Claude que consulta e altera o CRM e pode pesquisar na web num Chrome separado. Ele usa o Claude Code instalado no computador, com a conta já logada (rode `claude` uma vez no terminal para entrar), e não tem acesso a arquivos, terminal nem outras configurações do computador. Nenhuma chave de API é necessária.
+O botão **Assistente**, na barra lateral, abre um chat com o Claude que consulta e altera o CRM, pesquisa na web e navega num Chrome separado. Na tela **Agentes** ficam tarefas salvas (ex.: "pesquise {{quantidade}} leads em {{cidade}}") que rodam sozinhas com um clique; os campos `{{...}}` são pedidos na hora. O chat também cria e ajusta agentes.
+
+Os dois usam o Claude Code instalado no computador, com a conta já logada (rode `claude` uma vez no terminal para entrar), sem chave de API. Eles não têm acesso a arquivos, terminal nem outras configurações do computador; o Chrome deles usa um perfil temporário e não abre endereços locais nem arquivos.
+
+As instruções do Claude embutido ficam em [`src/BasicCrm.Host/Assistant/AssistantInstructions.cs`](src/BasicCrm.Host/Assistant/AssistantInstructions.cs) (não há CLAUDE.md: as configurações e memórias do Claude Code do usuário não são carregadas).
 
 Opcional, no `appsettings.json` ao lado do executável, seção `Assistant`: `ClaudePath` (se o `claude` não estiver no PATH) e `Model` (ex.: `sonnet`).
 
@@ -64,6 +68,6 @@ O servidor MCP fica em `/mcp` (Streamable HTTP), no mesmo endereço do sistema.
    claude mcp add --transport http basic-crm http://localhost:5080/mcp --header "Authorization: Bearer <chave>"
    ```
 
-Ferramentas: `list_projects`, `get_project`, `search_contacts`, `get_contact`, `add_contact`, `update_contact`, `move_contact_stage` e `add_interaction`. Nenhuma delas exclui dados.
+Ferramentas: `list_projects`, `get_project`, `search_contacts`, `get_contact`, `add_contact`, `update_contact`, `move_contact_stage`, `add_interaction`, `list_agents`, `create_agent` e `update_agent`. Nenhuma delas exclui dados, e agentes só rodam pela tela.
 
-A mesma chave libera a API REST (`/api`) para scripts, exceto backups e a própria chave, no cabeçalho `Authorization: Bearer <chave>` ou `X-Api-Key`. A própria tela do sistema não precisa dela. Gerar uma nova chave ou revogar corta o acesso da anterior na hora.
+A mesma chave libera a API REST (`/api`) para scripts, exceto backups, a própria chave, o assistente e os agentes, no cabeçalho `Authorization: Bearer <chave>` ou `X-Api-Key`. A própria tela do sistema não precisa dela. Gerar uma nova chave ou revogar corta o acesso da anterior na hora.

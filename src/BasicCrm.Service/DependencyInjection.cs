@@ -1,3 +1,4 @@
+using BasicCrm.Service.Agents;
 using BasicCrm.Service.ApiKeys;
 using BasicCrm.Service.Backups;
 using BasicCrm.Service.ChatParsing;
@@ -24,6 +25,7 @@ public static class DependencyInjection
         services.AddScoped<SettingsService>();
         services.AddScoped<BackupService>();
         services.AddScoped<ApiKeyService>();
+        services.AddScoped<AgentService>();
         services.AddSingleton<BackupGate>();
         return services;
     }
