@@ -43,7 +43,10 @@ public sealed class AssistantSession(
     /// </summary>
     private static readonly string[] BlockedBrowserUrls =
         // No URLPattern os dois-pontos do IPv6 precisam de escape.
-        ["*://localhost:*/*", "*://127.0.0.1:*/*", @"*://[\:\:1]:*/*", "*://0.0.0.0:*/*"];
+        [
+            "*://localhost:*/*", "*://localhost.:*/*", "*://*.localhost:*/*", "*://*.localhost.:*/*",
+            "*://127.0.0.1:*/*", @"*://[\:\:1]:*/*", @"*://[\:\:]:*/*", "*://0.0.0.0:*/*",
+        ];
 
     private readonly AssistantTranscript transcript = new();
     private readonly SemaphoreSlim turnGate = new(1, 1);
