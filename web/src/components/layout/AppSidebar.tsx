@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { NavLink } from 'react-router'
-import { ArchiveIcon, ChevronRightIcon, PlusIcon, SettingsIcon } from 'lucide-react'
+import { ArchiveIcon, ChevronRightIcon, PlusIcon, SettingsIcon, SparklesIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { CreateProjectDialog } from '@/features/projects/CreateProjectDialog'
@@ -8,7 +8,16 @@ import { useProjects } from '@/features/projects/queries'
 import type { ProjectSummary } from '@/features/projects/types'
 import { cn } from '@/lib/utils'
 
-export function AppSidebar() {
+type AppSidebarProps = {
+  assistantOpen: boolean
+  onToggleAssistant: () => void
+}
+
+const footerLinkClass =
+  'flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm text-neutral-500 transition-colors hover:bg-neutral-50 hover:text-neutral-900 [&_svg]:size-4'
+const footerLinkActiveClass = 'bg-neutral-100 font-medium text-neutral-900 hover:bg-neutral-100'
+
+export function AppSidebar({ assistantOpen, onToggleAssistant }: AppSidebarProps) {
   const { data: projects, isLoading } = useProjects()
   const [creating, setCreating] = useState(false)
   const [showArchived, setShowArchived] = useState(false)
@@ -74,16 +83,11 @@ export function AppSidebar() {
         )}
       </nav>
 
-      <div className="border-t border-neutral-100 p-3">
-        <NavLink
-          to="/settings"
-          className={({ isActive }) =>
-            cn(
-              'flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm text-neutral-500 transition-colors hover:bg-neutral-50 hover:text-neutral-900 [&_svg]:size-4',
-              isActive && 'bg-neutral-100 font-medium text-neutral-900 hover:bg-neutral-100',
-            )
-          }
-        >
+      <div className="grid gap-0.5 border-t border-neutral-100 p-3">
+        <button onClick={onToggleAssistant} aria-pressed={assistantOpen} className={cn(footerLinkClass, assistantOpen && footerLinkActiveClass)}>
+          <SparklesIcon /> Assistente
+        </button>
+        <NavLink to="/settings" className={({ isActive }) => cn(footerLinkClass, isActive && footerLinkActiveClass)}>
           <SettingsIcon /> Configurações
         </NavLink>
       </div>

@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Text.Json;
 using BasicCrm.Entities;
+using BasicCrm.Host.Assistant;
 using BasicCrm.Service.Contacts;
 using BasicCrm.Service.Interactions;
 using BasicCrm.Service.Projects;
@@ -65,6 +66,7 @@ public static class CrmTools
     public static Task<ContactDto> AddContact(
         ContactService contacts,
         McpServer server,
+        IHttpContextAccessor httpContextAccessor,
         int projectId,
         string name,
         string? company = null,
@@ -79,7 +81,7 @@ public static class CrmTools
         CancellationToken cancellationToken = default) =>
         contacts.CreateAsync(
             projectId,
-            new CreateContactRequest(name, company, phone, email, instagram, source ?? AgentSource(server), notes, customFields, stageId),
+            new CreateContactRequest(name, company, phone, email, instagram, source ?? AgentSource(server, httpContextAccessor.HttpContext), notes, customFields, stageId),
             cancellationToken);
 
     [McpServerTool(Name = "update_contact", Idempotent = true)]
@@ -136,8 +138,10 @@ public static class CrmTools
         return await interactions.CreateAsync(contact.ProjectId, contactId, request, cancellationToken);
     }
 
-    private static string AgentSource(McpServer server)
+    private static string AgentSource(McpServer server, HttpContext? httpContext)
     {
+        if (AssistantAccessToken.IsAssistantRequest(httpContext)) return AssistantAccessToken.ContactSource;
+
         var client = server.ClientInfo;
         var name = client?.Title ?? client?.Name;
         return string.IsNullOrWhiteSpace(name) ? UnknownAgentSource : $"Agente: {name}";

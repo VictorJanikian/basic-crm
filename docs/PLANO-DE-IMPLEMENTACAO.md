@@ -31,6 +31,7 @@ Basic CRM/
 ├─ BasicCrm.slnx
 ├─ .gitignore
 ├─ dev.ps1                         sobe API + front em modo desenvolvimento
+├─ install.ps1                     gera o BasicCrm.exe, cria o atalho e agenda o backup
 ├─ docs/
 ├─ src/
 │  ├─ BasicCrm.Entities/           classes de dados (POCOs)
@@ -92,6 +93,8 @@ BasicCrm.Host/
   Program.cs       DI, static files, fallback para index.html
   Api/             endpoints REST agrupados por recurso
   Mcp/             ferramentas MCP
+  Assistant/       chat embutido: um Claude Code em segundo plano, só com os MCPs do CRM e do Chrome DevTools
+  Desktop/         instância única, ícone na bandeja, arquivos embutidos no .exe
   Security/        ApiAccessGuard: exige a chave de API de agentes e scripts
 ```
 
@@ -225,12 +228,20 @@ Cada fase termina com algo **utilizável e testável**.
 
 **Pronto quando:** um cliente MCP (ex.: Claude Code) consegue listar projetos e inserir um contato.
 
-### Fase 10 — Empacotamento
-- `dotnet publish` gerando um executável único (self-contained, win-x64) com o front embutido.
-- Passo de build do front integrado ao publish.
-- Opção de iniciar com o Windows.
+### Fase 10 — Empacotamento ✅
+- `install.ps1` publica um `BasicCrm.exe` único (self-contained, win-x64), com o front e o `appsettings.json` embutidos, instala em `%LOCALAPPDATA%\Programs\BasicCrm` e cria o atalho **Basic CRM** na área de trabalho. `install.ps1 -Uninstall` desfaz (os dados ficam).
+- O publish gera o front sozinho (`npm ci` se faltar, depois `npm run build`).
+- Sem início automático com o Windows (decisão do usuário): o programa abre pelo atalho, abre o navegador e fica com um ícone perto do relógio (Abrir / Sair). Abrir o atalho de novo só mostra a tela.
+- Backup com o programa fechado: tarefa agendada do Windows de hora em hora que roda `BasicCrm.exe --backup`. Ela respeita o intervalo da tela e não faz nada se o programa estiver aberto, porque aí o próprio programa cuida do backup.
 
 **Pronto quando:** um único `.exe` roda o sistema completo.
+
+### Fase 11 — Assistente embutido ✅
+- Botão **Assistente** na barra lateral abre um chat ao lado da tela.
+- Por trás, o Host roda o Claude Code instalado no computador (`claude -p` com entrada e saída em stream-json), usando a conta já logada. O processo fica vivo entre as mensagens e guarda o contexto; "Nova conversa" o encerra.
+- Confinamento: nenhuma ferramenta própria do Claude Code (`--tools ""`), só os MCPs `basic-crm` e `chrome-devtools` (`--strict-mcp-config`, permitidos em `dontAsk`), sem as configurações, hooks e plugins do usuário. O Chrome abre com perfil temporário (`--isolated`), sem as contas do usuário.
+- O assistente entra no `/mcp` com uma credencial própria, gerada a cada execução, sem precisar da chave de API. Contatos que ele cria ficam com a origem "Assistente do Basic CRM".
+- A tela manda junto o projeto e o contato abertos, para "este projeto" fazer sentido. Quando ele altera dados, a tela se atualiza sozinha.
 
 ---
 

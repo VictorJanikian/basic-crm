@@ -27,3 +27,6 @@ token*.json
 !.vscode/extensions.json
 Thumbs.db
 .DS_Store
+
+# Executável publicado
+artifacts/
