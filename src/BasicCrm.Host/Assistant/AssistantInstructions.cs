@@ -38,13 +38,16 @@ public static class AssistantInstructions
           que muda a cada execução, como {{cidade}} ou {{quantidade}}.
         """;
 
-    public static string TaskSystemPrompt(string agentName) => Base + $"""
+    public const string TaskSystemPrompt = Base + """
 
-        Modo tarefa: você está executando o agente "{agentName}" sozinho, sem o usuário acompanhando.
+        Modo tarefa: você está executando um agente salvo sozinho, sem o usuário acompanhando.
         - Não faça perguntas: o pedido já é a autorização. Quando algo for ambíguo, escolha o mais razoável e siga.
         - Termine com um resumo curto do que fez: o que cadastrou ou alterou (com nomes) e o que não conseguiu.
         """;
 
-    public static string TaskMessage(string prompt, int? projectId) =>
-        projectId is { } id ? $"{prompt}\n\nProjeto deste agente: id {id} (consulte com get_project)." : prompt;
+    public static string TaskMessage(string agentName, string prompt, int? projectId)
+    {
+        var project = projectId is { } id ? $"\n\nProjeto deste agente: id {id} (consulte com get_project)." : "";
+        return $"Agente: {agentName}\n\n{prompt}{project}";
+    }
 }

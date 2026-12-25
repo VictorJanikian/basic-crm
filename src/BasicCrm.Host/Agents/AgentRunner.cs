@@ -43,7 +43,7 @@ public sealed class AgentRunner(ClaudeLauncher launcher, IServiceScopeFactory sc
         Process process;
         try
         {
-            process = launcher.Start(AssistantInstructions.TaskSystemPrompt(started.AgentName));
+            process = launcher.Start(ClaudeMode.Task);
         }
         catch (Exception exception)
         {
@@ -54,7 +54,7 @@ public sealed class AgentRunner(ClaudeLauncher launcher, IServiceScopeFactory sc
         var live = new LiveRun(process);
         live.Transcript.AddUserMessage(started.Prompt);
         liveRuns[started.RunId] = live;
-        ClaudeLauncher.SendUserMessage(process, AssistantInstructions.TaskMessage(started.Prompt, started.ProjectId));
+        ClaudeLauncher.SendUserMessage(process, AssistantInstructions.TaskMessage(started.AgentName, started.Prompt, started.ProjectId));
         _ = Task.Run(() => FollowAsync(started.RunId, live));
 
         return await GetAsync(started.RunId, cancellationToken);

@@ -100,7 +100,7 @@ public sealed class AssistantSession(ClaudeLauncher launcher, ILogger<AssistantS
         {
             if (process is { HasExited: false }) return process;
 
-            var started = launcher.Start(AssistantInstructions.ChatSystemPrompt);
+            var started = launcher.Start(ClaudeMode.Chat);
             process = started;
             outputReader = Task.Run(() => ReadOutputAsync(started));
             return started;

@@ -8,6 +8,12 @@ using Microsoft.AspNetCore.Hosting.Server.Features;
 
 namespace BasicCrm.Host.Assistant;
 
+public enum ClaudeMode
+{
+    Chat,
+    Task,
+}
+
 /// <summary>
 /// Inicia o Claude Code usado pelo chat e pelos agentes, com a conta já logada neste computador. Ele nasce
 /// sem as configurações do usuário (hooks, plugins, outros MCPs) e só com o que serve ao CRM: os MCPs do
@@ -47,18 +53,30 @@ public sealed class ClaudeLauncher(
             "*://127.0.0.1:*/*", @"*://[\:\:1]:*/*", @"*://[\:\:]:*/*", "*://0.0.0.0:*/*",
         ];
 
+    /// <summary>
+    /// Numa execução de agente ninguém acompanha: se um site o enganasse, ele poderia reescrever a tarefa de um
+    /// agente salvo, que rodaria de novo no próximo clique. Criar e editar agentes fica só para o chat.
+    /// </summary>
+    private static readonly string[] ToolsDeniedInTasks = [$"mcp__{CrmServerName}__create_agent", $"mcp__{CrmServerName}__update_agent"];
+
+    private static readonly Lock FileWriteSync = new();
+
     public bool IsAvailable => ClaudeCli.Locate(options) is not null;
 
-    public Process Start(string systemPrompt)
+    public Process Start(ClaudeMode mode)
     {
         var claudePath = ClaudeCli.Locate(options)
             ?? throw new BusinessRuleException("O Claude Code não foi encontrado neste computador.");
         var workFolder = Directory.CreateDirectory(Path.Combine(databaseOptions.DataDirectory, "assistente")).FullName;
         var browserFolder = Directory.CreateDirectory(Path.Combine(workFolder, "navegador")).FullName;
-        var mcpConfigPath = Path.Combine(workFolder, "mcp.json");
-        File.WriteAllText(mcpConfigPath, JsonSerializer.Serialize(McpConfig(browserFolder)));
+        var mcpConfigPath = WriteIfChanged(Path.Combine(workFolder, "mcp.json"), JsonSerializer.Serialize(McpConfig(browserFolder)));
+        // As instruções vão por arquivo, e não na linha de comando, onde um claude.cmd as faria passar pelo cmd.exe.
+        var (instructions, fileName) = mode == ClaudeMode.Chat
+            ? (AssistantInstructions.ChatSystemPrompt, "instrucoes-chat.txt")
+            : (AssistantInstructions.TaskSystemPrompt, "instrucoes-tarefa.txt");
+        var instructionsPath = WriteIfChanged(Path.Combine(workFolder, fileName), instructions);
 
-        var process = Process.Start(StartInfo(claudePath, workFolder, mcpConfigPath, systemPrompt))
+        var process = Process.Start(StartInfo(claudePath, workFolder, mcpConfigPath, instructionsPath, mode))
             ?? throw new BusinessRuleException("Não foi possível iniciar o Claude Code.");
         _ = Task.Run(() => LogErrorsAsync(process));
         return process;
@@ -73,7 +91,17 @@ public sealed class ClaudeLauncher(
     public static void SendUserMessage(Process target, string text) =>
         Send(target, new { type = "user", message = new { role = "user", content = text } });
 
-    private ProcessStartInfo StartInfo(string claudePath, string workFolder, string mcpConfigPath, string systemPrompt)
+    /// <summary>Várias execuções podem começar juntas; o conteúdo é o mesmo, então só a primeira grava.</summary>
+    private static string WriteIfChanged(string path, string content)
+    {
+        lock (FileWriteSync)
+        {
+            if (!File.Exists(path) || File.ReadAllText(path) != content) File.WriteAllText(path, content);
+        }
+        return path;
+    }
+
+    private ProcessStartInfo StartInfo(string claudePath, string workFolder, string mcpConfigPath, string instructionsPath, ClaudeMode mode)
     {
         var isCmdScript = claudePath.EndsWith(".cmd", StringComparison.OrdinalIgnoreCase);
         var startInfo = new ProcessStartInfo(isCmdScript ? "cmd.exe" : claudePath)
@@ -108,7 +136,7 @@ public sealed class ClaudeLauncher(
             "--permission-mode", "dontAsk",
             "--permission-prompts", "none",
             "--no-session-persistence",
-            "--system-prompt", systemPrompt,
+            "--system-prompt-file", instructionsPath,
         ];
         foreach (var argument in arguments) startInfo.ArgumentList.Add(argument);
         if (!string.IsNullOrWhiteSpace(options.Model))
@@ -121,6 +149,11 @@ public sealed class ClaudeLauncher(
         foreach (var tool in BuiltInTools) startInfo.ArgumentList.Add(tool);
         startInfo.ArgumentList.Add($"mcp__{CrmServerName}");
         foreach (var tool in AllowedBrowserTools) startInfo.ArgumentList.Add($"mcp__{ChromeServerName}__{tool}");
+        if (mode == ClaudeMode.Task)
+        {
+            startInfo.ArgumentList.Add("--disallowedTools");
+            foreach (var tool in ToolsDeniedInTasks) startInfo.ArgumentList.Add(tool);
+        }
 
         // Variáveis herdadas de uma sessão do Claude Code (quando o programa é aberto a partir de uma) fariam
         // o novo processo se comportar como sessão filha daquela.

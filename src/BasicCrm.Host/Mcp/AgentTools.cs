@@ -1,10 +1,16 @@
 using System.ComponentModel;
+using BasicCrm.Host.Assistant;
 using BasicCrm.Service.Agents;
+using BasicCrm.Service.Common;
 using ModelContextProtocol.Server;
 
 namespace BasicCrm.Host.Mcp;
 
-/// <summary>Deixa o chat criar e ajustar agentes. Rodar continua sendo só pelo botão na tela.</summary>
+/// <summary>
+/// Deixa o chat embutido criar e ajustar agentes. Agentes externos (chave de API) só os listam: uma tarefa
+/// salva roda depois com a conta do Claude do usuário, então só quem está na tela pode escrevê-la.
+/// Rodar continua sendo só pelo botão.
+/// </summary>
 [McpServerToolType]
 public static class AgentTools
 {
@@ -20,22 +26,36 @@ public static class AgentTools
     [Description("Cria um agente: uma tarefa salva que o usuário roda pela tela Agentes, preenchendo os campos {{...}}.")]
     public static Task<AgentDto> CreateAgent(
         AgentService agents,
+        IHttpContextAccessor httpContextAccessor,
         [Description("Nome curto do botão (ex.: Pesquisar leads).")] string name,
         [Description(PromptDescription)] string prompt,
         [Description("Uma frase sobre o que ele faz.")] string? description = null,
         [Description("Projeto em que o agente trabalha, se houver.")] int? projectId = null,
-        CancellationToken cancellationToken = default) =>
-        agents.CreateAsync(new SaveAgentRequest(name, description, prompt, projectId), cancellationToken);
+        CancellationToken cancellationToken = default)
+    {
+        EnsureBuiltInAssistant(httpContextAccessor);
+        return agents.CreateAsync(new SaveAgentRequest(name, description, prompt, projectId), cancellationToken);
+    }
 
     [McpServerTool(Name = "update_agent", Idempotent = true)]
     [Description("Altera um agente existente. Envie todos os campos, como devem ficar.")]
     public static Task<AgentDto> UpdateAgent(
         AgentService agents,
+        IHttpContextAccessor httpContextAccessor,
         int agentId,
         string name,
         [Description(PromptDescription)] string prompt,
         string? description = null,
         int? projectId = null,
-        CancellationToken cancellationToken = default) =>
-        agents.UpdateAsync(agentId, new SaveAgentRequest(name, description, prompt, projectId), cancellationToken);
+        CancellationToken cancellationToken = default)
+    {
+        EnsureBuiltInAssistant(httpContextAccessor);
+        return agents.UpdateAsync(agentId, new SaveAgentRequest(name, description, prompt, projectId), cancellationToken);
+    }
+
+    private static void EnsureBuiltInAssistant(IHttpContextAccessor httpContextAccessor)
+    {
+        if (!AssistantAccessToken.IsAssistantRequest(httpContextAccessor.HttpContext))
+            throw new BusinessRuleException("Agentes só podem ser criados ou alterados pelo Assistente do Basic CRM ou pela tela.");
+    }
 }
